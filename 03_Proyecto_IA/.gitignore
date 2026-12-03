@@ -2,6 +2,8 @@
 # Estas carpetas se generan al ejecutar los scripts; nunca se versionan ni se empaquetan.
 data/
 outputs/
+outputs_demo/
+outputs_*/
 venv/
 venv*/
 __pycache__/

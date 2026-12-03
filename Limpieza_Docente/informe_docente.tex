@@ -1,0 +1,430 @@
+% ============================================================
+%  Informe: Exploración, limpieza y mapa de calor de un dataset de voz quechua
+%  Bajo los criterios ampliados del docente (Msc. Raúl Huillca Huallparimachi)
+%  Seminario de Investigación II - UNSAAC
+%  Compilar:  pdflatex informe_docente.tex   (x2 para el índice/refs)
+% ============================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% --- paleta azul -> turquesa -> verde (coherente con la tesis) ---
+\definecolor{g0}{HTML}{17365D}
+\definecolor{g1}{HTML}{1F6FB2}
+\definecolor{g2}{HTML}{2AA8A8}
+\definecolor{g3}{HTML}{38BF8F}
+\definecolor{g4}{HTML}{7FD16B}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\newcommand{\fase}[1]{\colorbox{g0}{\textcolor{white}{\textbf{\,#1\,}}}}
+% caja de interpretación (la "regla de oro": todo mapa se interpreta debajo)
+\newcommand{\lectura}[1]{\par\vspace{2pt}\noindent%
+  \colorbox{g4!20}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\textbf{Lectura.} #1}}\par\vspace{3pt}}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+% --- encabezado y pie institucionales ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\textsc{Seminario de Investigaci{\'o}n II}}
+\fancyhead[R]{\footnotesize Exploraci{\'o}n, limpieza y mapas de calor \textbar\ Corpus \texttt{qxp}}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\begin{document}
+
+% ================= CARÁTULA =================
+\begin{titlepage}
+\centering
+\thispagestyle{empty}
+{\normalsize\bfseries UNIVERSIDAD NACIONAL DE SAN ANTONIO ABAD DEL CUSCO\par}
+\vspace{0.30cm}
+{\normalsize\bfseries FACULTAD DE INGENIER{\'I}A EL{\'E}CTRICA, ELECTR{\'O}NICA,\\ INFORM{\'A}TICA Y MEC{\'A}NICA\par}
+\vspace{0.30cm}
+{\normalsize\bfseries ESCUELA PROFESIONAL DE INGENIER{\'I}A INFORM{\'A}TICA Y DE SISTEMAS\par}
+\vspace{0.7cm}
+
+\IfFileExists{logo_unsaac.png}{\includegraphics[width=3.4cm]{logo_unsaac.png}}{}
+\vspace{0.7cm}
+
+{\bfseries INFORME DE TRABAJO ENCARGADO\par}
+\vspace{0.45cm}
+
+\begin{tikzpicture}
+  \node[draw=black, line width=0.6pt, rounded corners=12pt, inner sep=12pt,
+        text width=0.84\linewidth, align=center, font=\bfseries\small]{%
+    \textcolor{g0}{EXPLORACI{\'O}N, LIMPIEZA Y MAPAS DE CALOR DE UN DATASET DE VOZ QUECHUA}
+    \textcolor{g2}{(CORPUS COMMON VOICE \texttt{qxp})}
+    \textcolor{g3}{BAJO LOS CRITERIOS DE AN{\'A}LISIS PARA INTELIGENCIA ARTIFICIAL}};
+\end{tikzpicture}\par
+\vspace{0.6cm}
+
+\begin{flushleft}
+\hspace*{0.14\textwidth}%
+\begin{minipage}{0.72\textwidth}
+\raggedright\fontsize{10}{13}\selectfont
+{\bfseries ASIGNATURA:}\\[3pt]
+Seminario de Investigaci{\'o}n II\\[12pt]
+{\bfseries PRESENTADO POR:}\\[3pt]
+Br. ALAIN ARMANDO CONDORI CONTRERAS\\[3pt]
+C{\'O}DIGO: 021501\\[12pt]
+{\bfseries DOCENTE:}\\[3pt]
+Msc. RA{\'U}L HUILLCA HUALLPARIMACHI\\[12pt]
+{\bfseries SEMESTRE:} 2026-II
+\end{minipage}
+\end{flushleft}
+
+\vspace{1.1cm}
+{\bfseries CUSCO - PER{\'U}\par}
+\vspace{0.2cm}
+{\bfseries 2026\par}
+\end{titlepage}
+
+% ================= ÍNDICE =================
+\thispagestyle{empty}
+\tableofcontents
+\clearpage
+\setcounter{page}{1}
+
+% ================= RESUMEN =================
+\noindent\colorbox{g4!22}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small
+\textbf{Resumen.} Se aplica la gu{\'i}a del docente \emph{``Exploraci{\'o}n, limpieza y mapa de calor
+de un dataset''} al subconjunto \texttt{validated} de Common Voice 27.0, variedad quechua sureño
+(\texttt{qxp}), corpus base del sistema ASR de la tesis. A diferencia de un dataset tabular, su tipo
+primario es \textbf{audio}; por ello el an{\'a}lisis combina la capa \textbf{tabular} (num{\'e}rica y
+categ{\'o}rica), la capa de \textbf{texto} (transcripci{\'o}n) y, sobre todo, la capa \textbf{ac{\'u}stica},
+cuyo mapa de calor es el \textbf{Mel-espectrograma}. Partiendo de \textbf{22\,727} clips, el diagn{\'o}stico
+revela columnas vac{\'i}as, \textbf{desbalance severo de g{\'e}nero}, concentraci{\'o}n de hablantes,
+estructura multi-etiqueta de dominio y \textbf{relleno de silencio} en los audios; se justifica con
+pruebas de normalidad el uso de \textbf{Spearman}, se descarta multicolinealidad con \textbf{VIF} y se
+mide la asociaci{\'o}n categ{\'o}rica con \textbf{Cram{\'e}r's\,V}. Tras la limpieza queda un dataset de
+\textbf{21\,653} filas, particionado sin fuga. Todo es reproducible (\texttt{python eda\_docente.py}).}}
+
+% ------------------------------------------------------------------
+\section{El dataset y la matriz maestra de exploración}
+
+El corpus \texttt{qxp} entrega, por cada clip de audio validado, su transcripción en quechua y
+metadatos del hablante. Es un dataset \textbf{multimodal}: el modelo final (ASR) consume el
+\emph{audio} y produce \emph{texto}; los metadatos \emph{tabulares} sirven para filtrar calidad y
+estratificar la evaluación. Siguiendo la \emph{matriz maestra} del docente, cada tipo de dato exige su
+propio mapa de calor (Tabla~\ref{tab:matriz}).
+
+\begin{table}[H]\centering\small
+\caption{Matriz maestra del docente aplicada a este dataset.}
+\label{tab:matriz}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Capa de dato} & \textbf{Mapa / prueba} & \textbf{Qué demuestra en este corpus} \\
+\midrule
+Tabular numérico   & Pearson / Spearman + VIF & Correlación de las variables de forma del habla. \\
+Tabular categórico & Cramér's V               & Asociación entre género, edad, acento y dominio. \\
+Texto (quechua)    & Frecuencias / longitud   & Vocabulario y distribución de la transcripción. \\
+\textbf{Audio}     & \textbf{Mel-espectrograma} & \textbf{Energía acústica (frecuencia $\times$ tiempo): el mapa central.} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Variable} & \textbf{Tipo} & \textbf{Significado} \\
+\midrule
+\texttt{path} / audio & — & Clip de voz (MP3); \emph{entrada} del ASR. \\
+\texttt{sentence} & texto & Transcripción en quechua; \emph{variable objetivo} del ASR. \\
+\texttt{dur\_s} & numérica & Duración del audio en segundos. \\
+\texttt{n\_chars}, \texttt{n\_words} & numérica & Longitud de la transcripción. \\
+\texttt{cps} & numérica & Velocidad de habla $=$ \texttt{n\_chars}/\texttt{dur\_s}. \\
+\texttt{up/down/net\_votes} & numérica & Votos de validación comunitaria. \\
+\texttt{sentence\_domain} & categórica & Dominio temático (\textbf{multi-etiqueta}). \\
+\texttt{age}, \texttt{gender}, \texttt{accents} & categórica & Metadatos demográficos del hablante. \\
+\texttt{client\_id} & categórica & Identificador del hablante (77 en total). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ==================================================================
+\section{\fase{4.1} Perfilado y Limpieza de Datos}
+
+\subsection{Perfilado inicial}
+\texttt{head()}, \texttt{info()} y \texttt{describe()} confirman \textbf{22\,727} registros (19 columnas
+tras derivar las variables de forma). La duración media es \textbf{4,83\,s}, las frases rondan 11--83
+caracteres y la velocidad media es \textbf{7,27 car/s}. Las columnas \texttt{variant} y \texttt{segment}
+están completamente vacías desde el inicio.
+
+\subsection{Limpieza tabular: nulos, duplicados, errores y outliers}
+\textbf{Nulos e imputación.} La Figura~\ref{fig:nulos} mapea los faltantes y el embudo de purificación.
+\texttt{accents} es 63,2\,\% nulo y \texttt{gender} 27,9\,\%; por ser metadato demográfico que \emph{no
+invalida} el par audio--texto, se marcan como \texttt{unknown} en lugar de borrar filas (eliminar por
+\texttt{accents} costaría casi dos tercios del corpus). \textbf{Duplicados.} No hay filas ni audios
+repetidos, pero solo existen \textbf{2\,067 frases únicas}: cada una se grabó $\approx$11 veces por
+distintos hablantes; no es un defecto, pero obliga a particionar por frase (§\ref{sec:split}).
+\textbf{Outliers.} Se \emph{detectan} —no se borran automáticamente— con la regla IQR de Tukey en
+\texttt{dur\_s} y \texttt{cps}: \textbf{1\,074 filas} (4,7\,\%), duraciones/velocidades implausibles que
+se excluyen del entrenamiento.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig01_nulos_embudo.png}
+\caption{Nulos por columna (izq.) y embudo de purificación de la muestra (der.).}
+\label{fig:nulos}
+\end{figure}
+
+\lectura{El corpus no pierde filas por nulos (se imputan como \texttt{unknown}); la única poda real es
+la de \emph{outliers} acústico-textuales (4,7\,\%). El embudo documenta la trazabilidad
+22\,727\,$\rightarrow$\,21\,653 exigida por el docente.}
+
+\subsection{Limpieza acústica: SNR, silencios y homologación}
+Por ser un dataset de \textbf{audio}, la guía exige un control que no existe en lo tabular: relación
+señal--ruido (SNR), proporción de silencio y homologación de formato. Sobre una muestra reproducible de
+\textbf{2\,000} clips (SEED$=$42) se estima la SNR por tramas (VAD con umbral de $-30$\,dB respecto al
+pico) y el \% de silencio (Figura~\ref{fig:acustica}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig02_acustica.png}
+\caption{Control de calidad acústica: SNR estimada, proporción de silencio y nivel de volumen (RMS).}
+\label{fig:acustica}
+\end{figure}
+
+\lectura{La SNR mediana es \textbf{38\,dB} (ningún clip $<$10\,dB): el subconjunto \texttt{validated} es
+acústicamente limpio. El hallazgo accionable es el \textbf{silencio}: mediana \textbf{41,8\,\%} y un
+18,1\,\% de clips con $>$50\,\% de silencio —relleno típico de Common Voice— que justifica \textbf{recortar
+silencios} (\texttt{trim}) y homologar a \textbf{WAV 16\,kHz mono} antes de entrenar (§\ref{sec:audio}).}
+
+% ==================================================================
+\section{\fase{4.2} Exploración y Análisis de Relaciones}
+
+\subsection{Análisis univariado}
+Histograma y caja-y-bigotes leen los mismos datos de forma distinta: el primero muestra la \emph{forma};
+el segundo, mediana, dispersión y \emph{outliers} (Figuras~\ref{fig:hist} y~\ref{fig:box}). Las
+categóricas (Figura~\ref{fig:cat}) revelan los desbalances críticos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]{figuras/fig03_histogramas.png}
+\caption{Histogramas de las variables numéricas de forma del habla.}
+\label{fig:hist}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig04_boxplots.png}
+\caption{Caja y bigotes: las colas de puntos exponen los clips extremos.}
+\label{fig:box}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig05_barras_categoricas.png}
+\caption{Variables categóricas: género, edad, dominio salud y concentración de hablantes.}
+\label{fig:cat}
+\end{figure}
+
+\lectura{Dos desbalances dominan el diagnóstico: \textbf{género} (16\,079 \texttt{female} frente a
+\textbf{308} \texttt{male}) y \textbf{concentración de hablantes} (uno aporta el 8,9\,\%, 2\,013 clips).
+A favor de la tesis: $\approx$\textbf{78\,\%} de los clips tocan el dominio \texttt{healthcare}. El
+desbalance de género se declara como limitación y obliga a estratificar el WER (§\ref{sec:cramer}).}
+
+\subsection{Pruebas de normalidad: ¿Pearson o Spearman?}
+El docente exige \emph{justificar} la elección del coeficiente. Se contrasta la normalidad de
+\texttt{dur\_s}, \texttt{n\_chars} y \texttt{cps} con Shapiro--Wilk (submuestra de 5\,000, pues el
+estadístico se satura con $n$ grande) y Kolmogorov--Smirnov, más el Q--Q plot (Figura~\ref{fig:qq}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig06_qqplots.png}
+\caption{Q--Q plots frente a la normal, con los $p$-valores de Shapiro--Wilk y Kolmogorov--Smirnov.}
+\label{fig:qq}
+\end{figure}
+
+\lectura{Todos los $p$-valores son $\ll 0{,}05$ y los puntos se desvían de la recta en las colas: las
+variables \textbf{no son normales}. Por tanto, el mapa de calor \textbf{principal es el de Spearman}
+(monótono, robusto a \emph{outliers}), como recomienda el docente para tesis experimentales; Pearson se
+reporta como complemento.}
+
+\subsection{Mapa de calor numérico (Pearson / Spearman)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig07_heatmap_numerico.png}
+\caption{Matrices de calor de correlación. Izq.: Pearson (lineal). Der.: Spearman (principal). Verde$=$positivo, azul$=$negativo.}
+\label{fig:heatnum}
+\end{figure}
+
+\lectura{La longitud de la frase y la duración se mueven juntas (\texttt{n\_chars}$\sim$\texttt{dur\_s}
+$=0{,}71$). Fuera de la diagonal \textbf{ninguna} pareja de predictoras independientes supera $|r|>0{,}85$:
+no hay multicolinealidad grave (se confirma en §\ref{sec:vif}). La única correlación muy alta,
+\texttt{up\_votes}$\sim$\texttt{net\_votes} $=0{,}88$, es trivial (\texttt{net}$=$\texttt{up}$-$\texttt{down});
+por eso esas variables no se usan juntas.}
+
+\subsection{Multicolinealidad (VIF)}
+\label{sec:vif}
+Se calcula el Factor de Inflación de la Varianza, $\mathrm{VIF}_j = 1/(1-R_j^2)$, regresando cada
+variable sobre las demás (Figura~\ref{fig:vif}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\linewidth]{figuras/fig08_vif.png}
+\caption{VIF por variable; umbral de alerta en 5.}
+\label{fig:vif}
+\end{figure}
+
+\lectura{El VIF es alto en \texttt{n\_chars} (23), \texttt{dur\_s} (17) y \texttt{cps} (11), lo cual es
+\textbf{esperado y no problemático}: las tres miden la misma ``longitud'' (\texttt{cps}$=$\texttt{n\_chars}/\texttt{dur\_s}).
+Como el ASR \textbf{no} usa estas variables como \emph{features} (consume el audio), el VIF se reporta por
+rigor metodológico y confirma que no deben introducirse juntas en ningún modelo tabular auxiliar.}
+
+\subsection{Mapa de calor categórico (Cramér's V)}
+\label{sec:cramer}
+Para las variables no numéricas, el coeficiente de asociación es \textbf{Cramér's\,V} (0 a 1, sin signo),
+a partir de $\chi^2$ con corrección de sesgo (Figura~\ref{fig:cramer}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.52\linewidth]{figuras/fig09_cramers_v.png}
+\caption{Cramér's V entre las variables categóricas (escala 0--1).}
+\label{fig:cramer}
+\end{figure}
+
+\lectura{Entre las \textbf{demográficas} hay asociación moderada (edad$\sim$acento $=0{,}51$;
+género$\sim$acento $=0{,}43$): el acento covaría con edad y género. En cambio, \texttt{is\_healthcare} es
+\textbf{independiente} de la demografía ($V\approx0$): el subconjunto clínico \emph{no} está sesgado por
+género, edad ni acento (hallazgo favorable). Aun así, el desbalance severo de \texttt{gender} obliga a
+\textbf{estratificar el WER por género} para no enmascarar sesgos del ASR.}
+
+\subsection{Mapa de calor de audio: el Mel-espectrograma}
+\label{sec:mel}
+Es el mapa de calor central de un dataset de voz: representa la \textbf{energía acústica} en el plano
+frecuencia $\times$ tiempo. La Figura~\ref{fig:mel} muestra tres clips del dominio de salud (duración
+baja/media/alta) y la Figura~\ref{fig:onda} descompone un clip en forma de onda y espectrograma lineal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig10_mel_espectrograma.png}
+\caption{Mel-espectrograma de tres clips de salud. Color intenso $=$ más energía en esa banda y tiempo.}
+\label{fig:mel}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{figuras/fig11_onda_espectrograma.png}
+\caption{Forma de onda (arriba) y espectrograma lineal STFT (abajo) de un clip representativo.}
+\label{fig:onda}
+\end{figure}
+
+\lectura{Se distingue con claridad la \textbf{estructura formántica} de la voz (bandas horizontales de
+energía hasta $\sim$4\,kHz) y, en los extremos, el \textbf{silencio} (azul) que confirma el relleno medido
+en §4.1.3. Esta representación es exactamente la que consume el ASR: de ella se derivan los coeficientes
+\textbf{Mel/MFCC} usados como entrada (§\ref{sec:audio}).}
+
+\subsection{Capa de texto (transcripción)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig12_texto.png}
+\caption{Top-20 términos del corpus y distribución de la longitud de las transcripciones.}
+\label{fig:texto}
+\end{figure}
+
+\lectura{El vocabulario tiene \textbf{4\,677} tipos; dominan funtores quechua
+(\texttt{chay}, \texttt{mana}, \texttt{kay}), coherente con habla natural. A diferencia del NLP temático,
+la limpieza de texto para ASR \textbf{no} elimina \emph{stopwords} ni lematiza (se necesita la
+transcripción literal); solo normaliza ortografía \textbf{preservando la glotalización} (§\ref{sec:split}).
+Por eso el mapa de co-ocurrencia no aplica a esta tarea fonética.}
+
+\subsection{Variable objetivo (dominio clínico)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/fig13_objetivo.png}
+\caption{Rasgos del subconjunto de salud frente al resto del corpus.}
+\label{fig:obj}
+\end{figure}
+
+\lectura{El subconjunto de salud (\textbf{17\,671} clips, 77,8\,\%) muestra frases algo más cortas
+(mediana 32 vs 36 caracteres). Las diferencias son pequeñas pero \textbf{significativas}
+(Mann--Whitney, $p\ll0{,}001$) por el gran $n$: el dominio clínico está bien representado y es homogéneo
+con el resto, sin sesgos de forma que dificulten el ajuste.}
+
+% ==================================================================
+\section{\fase{4.3} Preparación para el Entrenamiento}
+
+\subsection{Selección de variables justificada por los mapas}
+Los mapas anteriores fundamentan la selección: la \textbf{entrada} del modelo es el \emph{audio}
+(Mel/MFCC) y la \textbf{salida} es el \emph{texto} normalizado. Los metadatos tabulares \textbf{no} son
+predictores: se usan para filtrar calidad (\texttt{dur\_s}, \texttt{cps}, SNR, silencio) y para
+estratificar la evaluación (\texttt{gender}). Las variables de votos se descartan como \emph{features}
+(miden la validación del corpus, no el habla), decisión avalada por Spearman, VIF y Cramér's\,V
+(Tabla~\ref{tab:decision}).
+
+\begin{table}[H]\centering\small
+\caption{Decisión final de variables tras la exploración.}
+\label{tab:decision}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Variable} & \textbf{Decisión} & \textbf{Justificación} \\
+\midrule
+\texttt{path} (audio)     & Mantener (entrada) & Señal de voz; de ella salen las features Mel/MFCC. \\
+\texttt{sentence}         & Mantener (objetivo) & Transcripción a predecir (normalizada). \\
+\texttt{is\_healthcare}   & Mantener & Foco clínico de la tesis; 77,8\,\% de cobertura. \\
+\texttt{gender}           & Mantener (estrato) & Desbalance severo: estratifica el WER, no predice. \\
+\texttt{dur\_s}, \texttt{cps} & Mantener (filtro) & Criterio de calidad (outliers IQR). \\
+\texttt{up/down/net\_votes} & Descartar como \emph{feature} & Miden validación del corpus; usados solo como filtro \texttt{net}$>$0. \\
+\texttt{variant}, \texttt{segment} & Eliminar & Columnas vacías. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Normalización de texto y división Train/Val/Test (anti-fuga)}
+\label{sec:split}
+El texto se normaliza (Unicode NFC, minúsculas, puntuación no pronunciada fuera) \textbf{preservando la
+glotalización} fonémica del quechua (\texttt{p'}, \texttt{t'}, \texttt{ch'}, \texttt{k'}, \texttt{q'}) y
+los acentos de la fuente. La \textbf{división se hace ANTES} de cualquier escalado, como exige el docente.
+Como cada frase se graba por muchos hablantes, una partición ingenua filtraría la misma oración a
+entrenamiento y prueba; por ello se parte \textbf{por frase} (\texttt{split\_sentence}, 80/10/10,
+SEED$=$42), para que el modelo no memorice el repertorio fijo, y se reserva el eje \textbf{por hablante}
+como prueba de robustez.
+
+\subsection{Preparación de audio}
+\label{sec:audio}
+Cada MP3 se decodifica a \textbf{WAV 16\,kHz mono}, se recorta el silencio y se normaliza el volumen; de
+la señal se extraen los coeficientes \textbf{Mel/MFCC} que alimentan el ASR. El \emph{data augmentation}
+se aplica \textbf{solo} en el conjunto de entrenamiento, nunca en validación ni prueba, para no
+contaminar la evaluación.
+
+% ==================================================================
+\section{Rigurosidad del estudio}
+\begin{description}[leftmargin=0pt,itemsep=2pt]
+  \item[\textcolor{g0}{Metodológica.}] Estructura 4.1/4.2/4.3 del docente; cada decisión se sustenta en
+  evidencia numérica (\% de nulos, cercos IQR, SNR, VIF), no en supuestos. La partición se decide
+  \emph{antes} de escalar para evitar fuga.
+  \item[\textcolor{g0}{Teórica.}] Se usa el mapa correcto por tipo de dato: Pearson/Spearman (numérico),
+  Cramér's\,V (categórico) y Mel-espectrograma (audio). La elección de Spearman se \emph{justifica} con
+  pruebas de normalidad (Shapiro--Wilk / Kolmogorov--Smirnov); la multicolinealidad se evalúa con VIF; los
+  contrastes por objetivo usan Mann--Whitney (no paramétrico).
+  \item[\textcolor{g0}{Interpretativa.}] Todo mapa de calor se acompaña de su lectura (regla de oro),
+  distinguiendo hallazgos reales (desbalance de género, relleno de silencio, independencia del dominio
+  clínico) de asociaciones triviales (\texttt{up\_votes}$\sim$\texttt{net\_votes}).
+  \item[\textcolor{g0}{Replicabilidad.}] Semilla fija (\texttt{SEED=42}), versiones registradas, rutas
+  autodescubiertas y salidas deterministas. Todo se regenera con \texttt{python eda\_docente.py}.
+\end{description}
+
+\vspace{4pt}
+\noindent\rule{\linewidth}{0.4pt}\\[-2pt]
+{\footnotesize Archivos de la entrega: \texttt{eda\_docente.py} (script), \texttt{figuras/} (13 figuras),
+\texttt{dataset\_limpio\_docente.csv} (21\,653 filas), \texttt{muestra\_acustica.csv} (QC de audio),
+\texttt{resumen\_docente.txt} (bitácora) y este informe.}
+
+\end{document}

@@ -15,8 +15,13 @@ El presente trabajo propone desarrollar y evaluar un sistema bidireccional de tr
 voz Quechua--Espa{\~n}ol para consultas m{\'e}dicas, que encadena reconocimiento de voz (MMS),
 traducci{\'o}n autom{\'a}tica (NLLB adaptado al quechua de Cusco, \sig{quz}) y s{\'i}ntesis de
 voz (MMS-TTS) mediante el ajuste (\emph{fine-tuning}) de modelos preentrenados de c{\'o}digo
-abierto \obstitulo{basados en arquitecturas de transformadores multimodales ---el est{\'a}ndar
+abierto \obstitulo{basados en \emph{Transformers} ---el est{\'a}ndar
 actual para procesar voz y texto---}.
+
+\obscuatro{El \textbf{aporte central} que se eval{\'u}a es la adaptaci{\'o}n dialectal del m{\'o}dulo de
+traducci{\'o}n (del quechua de Ayacucho, \sig{quy}, al de Cusco, \sig{quz}) al dominio cl{\'i}nico
+---el componente donde el antecedente m{\'a}s cercano hall{\'o} su l{\'i}mite---, mediante un m{\'e}todo
+de adaptaci{\'o}n de bajo recurso cuya contribuci{\'o}n se a{\'i}sla por \emph{ablaci{\'o}n}.}
 
 La salida por voz en ambos sentidos busca incluir a la poblaci{\'o}n quechuahablante con
 baja o nula alfabetizaci{\'o}n. La validaci{\'o}n se realizar{\'a} con consultas simuladas, sin datos
@@ -33,11 +38,13 @@ lenguaje natural, Comunicaci{\'o}n m{\'e}dico-paciente, Inclusi{\'o}n digital.}
 \vspace{0.4cm}
 \noindent\fcolorbox{verdeOK}{white}{\begin{minipage}{0.98\linewidth}\footnotesize
 \textcolor{verdeOK}{\textbf{Nota de revisi{\'o}n.}} El texto en
-\textcolor{verdeOK}{\textbf{verde}} corresponde a las \textbf{correcciones realizadas en respuesta a
-la tercera observaci{\'o}n} del asesor: la precisi{\'o}n del m{\'e}todo en el t{\'i}tulo y en el
-documento ---de \emph{aprendizaje profundo} a \textbf{arquitecturas de transformadores
-multimodales}---, con su fundamentaci{\'o}n en el marco te{\'o}rico. Las observaciones previas ya
-fueron integradas al texto.
+\textcolor{verdeOK}{\textbf{verde}} corresponde a la \textbf{cuarta observaci{\'o}n} del asesor: se
+\textbf{retir{\'o} el t{\'e}rmino \emph{multimodal} del t{\'i}tulo} ---y del problema, los objetivos, la
+hip{\'o}tesis y este resumen--- para evitar ambig{\"u}edad, pues la interacci{\'o}n es \textbf{por voz};
+el t{\'e}rmino se conserva en el marco te{\'o}rico como descriptor de la \emph{arquitectura}, que opera
+sobre dos modalidades (audio y texto). Se a{\~n}adi{\'o} adem{\'a}s la columna de \textbf{p{\'a}ginas}
+en los {\'i}ndices de abreviaturas y de t{\'e}rminos. Las observaciones previas ya fueron integradas al
+texto.
 \end{minipage}}
 \fi
 
@@ -53,6 +60,11 @@ This work proposes to develop and
 evaluate a bidirectional Quechua--Spanish speech translation \emph{system} for medical consultations,
 chaining speech recognition (MMS), machine translation (NLLB adapted to Cusco Quechua, \sig{quz}) and
 speech synthesis (MMS-TTS) through the \emph{fine-tuning} of open-source pretrained models.
+
+\obscuatro{The \textbf{core contribution} under evaluation is the dialectal adaptation of the
+translation module (from Ayacucho Quechua, \sig{quy}, to Cusco Quechua, \sig{quz}) to the clinical
+domain ---the component where the closest prior work reached its limit---, through a low-resource
+adaptation method whose contribution is isolated by \emph{ablation}.}
 
 The
 two-way voice output aims to include Quechua-speaking people with low or no literacy. Validation will

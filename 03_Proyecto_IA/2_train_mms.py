@@ -1,0 +1,316 @@
+"""
+2_train_mms.py — Fine-tuning de ASR quechua con Meta MMS (v2 de la tesis).
+
+SEGUNDA VERSION del reconocedor de voz. A diferencia de 2_train.py (Whisper-tiny,
+pensado para la DEMO con tope de 5 GB de VRAM), esta version usa el modelo
+multilingue **MMS** de Meta, que SI incluye el quechua de forma nativa, y esta
+pensada para una maquina con GPU ROBUSTA (sin tope artificial de memoria).
+
+Por que MMS para la tesis:
+  - Whisper NO soporta quechua: 2_train.py usa el token de espanol como proxy.
+  - MMS (facebook/mms-1b-all) esta entrenado en 1100+ idiomas e incluye variantes
+    de quechua sur (p. ej. 'quz' Cusco-Collao, hermana de 'qxp' Puno). Partimos de
+    una representacion que YA conoce la fonologia quechua -> mejor WER.
+
+Estrategia (recomendacion oficial de Meta/HF para MMS):
+  - Se CONGELA la base de 1B parametros y se entrena SOLO el "adaptador" del idioma
+    objetivo (unas pocas capas). Es rapido, cabe de sobra en una GPU robusta y evita
+    el olvido catastrofico de la base multilingue.
+  - El vocabulario (tokenizer CTC) se construye a partir de las transcripciones del
+    corpus, preservando la glotalizacion fonemica del quechua (p' t' ch' k' q').
+
+Lee los datos desde ./data/metadata.csv (igual que 2_train.py) y exporta a
+./outputs_mms/ para NO pisar el modelo de la demo (./outputs/).
+
+Uso (en la maquina con GPU):
+    python3 2_train_mms.py
+
+Variables de entorno opcionales:
+    MODEL_NAME          modelo base MMS            (def. facebook/mms-1b-all)
+    TARGET_LANG         etiqueta del adaptador     (def. qxp)
+    MAX_TRAIN_SAMPLES   tope de ejemplos (0 = todos) (def. 0 = todos)
+    NUM_EPOCHS          epocas de entrenamiento    (def. 4)
+    BATCH_SIZE          lote por dispositivo       (def. 16)
+    LEARNING_RATE       tasa de aprendizaje        (def. 1e-3  tipica de adaptador)
+    EVAL_FRACTION       fraccion held-out para WER (def. 0.1)
+    OUTPUT_DIR          carpeta de salida          (def. outputs_mms)
+"""
+
+import json
+import os
+import re
+from pathlib import Path
+
+import torch
+
+# ----------------------------------------------------------------------------
+# CONFIGURACION Y RUTAS
+# ----------------------------------------------------------------------------
+PROJECT_DIR = Path(__file__).resolve().parent
+DATA_DIR = PROJECT_DIR / "data"
+OUTPUT_DIR = PROJECT_DIR / os.environ.get("OUTPUT_DIR", "outputs_mms")
+
+MODEL_NAME = os.environ.get("MODEL_NAME", "facebook/mms-1b-all")
+TARGET_LANG = os.environ.get("TARGET_LANG", "qxp")  # etiqueta del adaptador de idioma
+SAMPLING_RATE = 16000
+
+MAX_TRAIN_SAMPLES = int(os.environ.get("MAX_TRAIN_SAMPLES", "0"))  # 0 = usar todos
+NUM_EPOCHS = float(os.environ.get("NUM_EPOCHS", "4"))
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "16"))
+LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "1e-3"))
+EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
+
+# Caracteres que NO se pronuncian y se quitan del texto para construir el vocabulario.
+# OJO: el apostrofo (') se CONSERVA porque marca la glotalizacion fonemica (p' q' ...).
+CHARS_A_IGNORAR = r"[\,\?\.\!\-\;\:\"\“\”\%\‘\”\�\(\)\¿\¡]"
+
+
+def configurar_dispositivo():
+    """Detecta GPU/CPU. Esta version NO impone tope de VRAM (GPU robusta)."""
+    if torch.cuda.is_available():
+        total_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
+        print(f"GPU detectada: {torch.cuda.get_device_name(0)} ({total_gb:.1f} GB) — sin tope de VRAM")
+        return "cuda", True
+    print("Sin GPU: se entrena en CPU (muy lento para MMS-1B; pensado para GPU).")
+    return "cpu", False
+
+
+def cargar_dataframe():
+    """Carga ./data/metadata.csv como DataFrame con columnas audio (ruta abs) y text."""
+    import pandas as pd
+
+    candidatos = list(DATA_DIR.rglob("metadata.csv"))
+    if not candidatos:
+        raise FileNotFoundError(
+            "No se encontro ./data/metadata.csv. Ejecuta primero: python3 1_setup_data.py"
+        )
+    meta_path = candidatos[0]
+    base = meta_path.parent
+
+    df = pd.read_csv(meta_path)
+    if not {"audio_path", "text"}.issubset(df.columns):
+        raise ValueError("metadata.csv debe tener las columnas: audio_path,text")
+
+    df["audio"] = df["audio_path"].apply(lambda p: str((base / p).resolve()))
+    df = df[["audio", "text"]]
+    if MAX_TRAIN_SAMPLES > 0:
+        df = df.head(MAX_TRAIN_SAMPLES)
+    return df
+
+
+def normalizar_texto(texto):
+    """Minusculas y limpieza de puntuacion NO pronunciada, preservando la glotalizacion."""
+    texto = str(texto).lower()
+    texto = re.sub(CHARS_A_IGNORAR, "", texto)
+    texto = re.sub(r"\s+", " ", texto).strip()
+    return texto
+
+
+def construir_vocabulario(textos):
+    """Construye el vocabulario CTC a partir de los caracteres del corpus."""
+    todos = set()
+    for t in textos:
+        todos.update(list(t))
+    # El espacio se representa con el delimitador de palabra '|'.
+    vocab = sorted(todos - {" "})
+    vocab_dict = {c: i for i, c in enumerate(vocab)}
+    vocab_dict["|"] = len(vocab_dict)  # delimitador de palabra
+    vocab_dict["[UNK]"] = len(vocab_dict)
+    vocab_dict["[PAD]"] = len(vocab_dict)
+    return vocab_dict
+
+
+def main():
+    from dataclasses import dataclass
+    from typing import Any, Dict, List, Union
+
+    import evaluate
+    import librosa
+    import numpy as np
+    from datasets import Dataset
+    from transformers import (
+        Trainer,
+        TrainingArguments,
+        Wav2Vec2CTCTokenizer,
+        Wav2Vec2FeatureExtractor,
+        Wav2Vec2ForCTC,
+        Wav2Vec2Processor,
+    )
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    device, usar_fp16 = configurar_dispositivo()
+
+    # ----- Datos y normalizacion -----
+    df = cargar_dataframe()
+    df["text"] = df["text"].apply(normalizar_texto)
+    df = df[df["text"].str.len() > 0].reset_index(drop=True)
+    print(f"Ejemplos tras normalizar: {len(df)}")
+
+    # Particion held-out para medir WER de forma honesta (muestreo aleatorio fijo).
+    ds_full = Dataset.from_pandas(df, preserve_index=False)
+    if 0.0 < EVAL_FRACTION < 0.5 and len(ds_full) > 10:
+        split = ds_full.train_test_split(test_size=EVAL_FRACTION, seed=42)
+        ds_train, ds_eval = split["train"], split["test"]
+    else:
+        ds_train, ds_eval = ds_full, None
+    print(f"Train: {len(ds_train)}  |  Eval: {len(ds_eval) if ds_eval else 0}")
+
+    # ----- Vocabulario y procesador -----
+    vocab_dict = construir_vocabulario(ds_train["text"])
+    vocab_path = OUTPUT_DIR / "vocab.json"
+    # MMS organiza el vocabulario por idioma: { TARGET_LANG: {char: id, ...} }.
+    with open(vocab_path, "w", encoding="utf-8") as f:
+        json.dump({TARGET_LANG: vocab_dict}, f, ensure_ascii=False, indent=2)
+    print(f"Vocabulario ({len(vocab_dict)} tokens) guardado en {vocab_path.name}")
+
+    tokenizer = Wav2Vec2CTCTokenizer(
+        str(vocab_path),
+        unk_token="[UNK]",
+        pad_token="[PAD]",
+        word_delimiter_token="|",
+        target_lang=TARGET_LANG,
+    )
+    feature_extractor = Wav2Vec2FeatureExtractor(
+        feature_size=1,
+        sampling_rate=SAMPLING_RATE,
+        padding_value=0.0,
+        do_normalize=True,
+        return_attention_mask=True,
+    )
+    processor = Wav2Vec2Processor(feature_extractor=feature_extractor, tokenizer=tokenizer)
+
+    # ----- Preparacion de features (audio -> input_values ; texto -> labels) -----
+    def preparar(batch):
+        array, _ = librosa.load(batch["audio"], sr=SAMPLING_RATE, mono=True)
+        batch["input_values"] = processor(array, sampling_rate=SAMPLING_RATE).input_values[0]
+        batch["labels"] = processor(text=batch["text"]).input_ids
+        return batch
+
+    ds_train = ds_train.map(preparar, remove_columns=ds_train.column_names, desc="Features (train)")
+    if ds_eval is not None:
+        ds_eval = ds_eval.map(preparar, remove_columns=ds_eval.column_names, desc="Features (eval)")
+
+    # ----- Collator CTC -----
+    @dataclass
+    class DataCollatorCTCWithPadding:
+        processor: Any
+        padding: Union[bool, str] = True
+
+        def __call__(self, features: List[Dict[str, Any]]) -> Dict[str, torch.Tensor]:
+            input_features = [{"input_values": f["input_values"]} for f in features]
+            label_features = [{"input_ids": f["labels"]} for f in features]
+            batch = self.processor.pad(input_features, padding=self.padding, return_tensors="pt")
+            labels_batch = self.processor.pad(
+                labels=label_features, padding=self.padding, return_tensors="pt"
+            )
+            labels = labels_batch["input_ids"].masked_fill(
+                labels_batch.attention_mask.ne(1), -100
+            )
+            batch["labels"] = labels
+            return batch
+
+    collator = DataCollatorCTCWithPadding(processor=processor)
+
+    # ----- Metrica WER -----
+    wer_metric = evaluate.load("wer")
+
+    def compute_metrics(pred):
+        pred_logits = pred.predictions
+        pred_ids = np.argmax(pred_logits, axis=-1)
+        pred.label_ids[pred.label_ids == -100] = processor.tokenizer.pad_token_id
+        pred_str = processor.batch_decode(pred_ids)
+        label_str = processor.batch_decode(pred.label_ids, group_tokens=False)
+        wer = 100 * wer_metric.compute(predictions=pred_str, references=label_str)
+        return {"wer": wer}
+
+    # ----- Modelo MMS: cargar base de 1B y entrenar SOLO el adaptador -----
+    print(f"Cargando modelo base {MODEL_NAME} ...")
+    model = Wav2Vec2ForCTC.from_pretrained(
+        MODEL_NAME,
+        attention_dropout=0.0,
+        hidden_dropout=0.0,
+        feat_proj_dropout=0.0,
+        layerdrop=0.0,
+        ctc_loss_reduction="mean",
+        pad_token_id=processor.tokenizer.pad_token_id,
+        vocab_size=len(processor.tokenizer),
+        ignore_mismatched_sizes=True,
+    )
+    # Inicializa un adaptador nuevo para TARGET_LANG, congela la base de 1B y
+    # deja entrenables SOLO los pesos del adaptador (estrategia oficial de MMS).
+    model.init_adapter_layers()
+    model.freeze_base_model()
+    adapter_weights = model._get_adapters()
+    for param in adapter_weights.values():
+        param.requires_grad = True
+    n_entrenables = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"Parametros entrenables (solo adaptador): {n_entrenables:,}")
+
+    # ----- Argumentos de entrenamiento (GPU robusta, sin tope de VRAM) -----
+    args = TrainingArguments(
+        output_dir=str(OUTPUT_DIR / "checkpoints"),
+        per_device_train_batch_size=BATCH_SIZE,
+        gradient_accumulation_steps=1,
+        learning_rate=LEARNING_RATE,
+        warmup_steps=100,
+        num_train_epochs=NUM_EPOCHS,
+        fp16=usar_fp16,
+        group_by_length=True,         # agrupa por duracion: lotes mas eficientes
+        eval_strategy="epoch" if ds_eval is not None else "no",
+        save_strategy="epoch",
+        save_total_limit=2,
+        logging_steps=25,
+        report_to=[],
+        remove_unused_columns=False,
+    )
+
+    trainer = Trainer(
+        model=model,
+        args=args,
+        train_dataset=ds_train,
+        eval_dataset=ds_eval,
+        data_collator=collator,
+        compute_metrics=compute_metrics if ds_eval is not None else None,
+        processing_class=processor,
+    )
+
+    print("Iniciando entrenamiento del adaptador MMS...")
+    resultado = trainer.train()
+
+    # ----- Evaluacion final de WER -----
+    wer_final = None
+    if ds_eval is not None:
+        metricas_eval = trainer.evaluate()
+        wer_final = metricas_eval.get("eval_wer")
+        print(f"WER en held-out: {wer_final:.2f} %")
+
+    # ----- Exportar modelo, adaptador y metricas -----
+    print(f"Guardando modelo y procesador en {OUTPUT_DIR.name}/modelo_quechua_mms/ ...")
+    destino = OUTPUT_DIR / "modelo_quechua_mms"
+    model.save_pretrained(destino)
+    processor.save_pretrained(destino)
+
+    metricas = {
+        "modelo": MODEL_NAME,
+        "estrategia": "adaptador MMS (base congelada)",
+        "target_lang": TARGET_LANG,
+        "dispositivo": device,
+        "ejemplos_entrenamiento": len(ds_train),
+        "ejemplos_eval": len(ds_eval) if ds_eval is not None else 0,
+        "num_epochs": NUM_EPOCHS,
+        "batch_size": BATCH_SIZE,
+        "learning_rate": LEARNING_RATE,
+        "parametros_entrenables": int(n_entrenables),
+        "train_loss": float(resultado.training_loss),
+        "wer_held_out": float(wer_final) if wer_final is not None else None,
+        "runtime_segundos": float(resultado.metrics.get("train_runtime", 0.0)),
+    }
+    with open(OUTPUT_DIR / "metricas.json", "w", encoding="utf-8") as f:
+        json.dump(metricas, f, indent=2, ensure_ascii=False)
+
+    print(f"Listo. Resultados en {OUTPUT_DIR.name}/")
+    print(json.dumps(metricas, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

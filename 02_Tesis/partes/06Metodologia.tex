@@ -78,7 +78,7 @@ Algoritmo~\ref{alg:pipeline} detalla el procesamiento de un turno de di{\'a}logo
 \par\vspace{\baselineskip}
 
 \begin{bloqueNuevo}
-\noindent Las funciones $\textsc{STT}$, $\textsc{MT}$ y $\textsc{TTS}$ no son cajas negras: internamente
+\noindent Las funciones $\textsc{STT}$\label{ab:stt}, $\textsc{MT}$ y $\textsc{TTS}$ no son cajas negras: internamente
 aplican la autoatenci{\'o}n del Transformer (ecuaci{\'o}n~\ref{eq:atencion}) sobre secuencias de
 \emph{tokens}, con los pesos $\theta$ previamente especializados por \emph{fine-tuning}
 (ecuaci{\'o}n~\ref{eq:perdida}). As{\'i}, el paso~2 (MT con NLLB) es el que concentra la
@@ -88,9 +88,9 @@ adaptaci{\'o}n dialectal \sig{quy}$\to$\sig{quz}, aporte central de la tesis.
 \subsection{\obsdos{Hip{\'o}tesis}}
 \begin{bloqueObsDos}
 \noindent\textbf{Hip{\'o}tesis general:} Un sistema bidireccional de traducci{\'o}n de voz
-Quechua--Espa{\~n}ol, basado en \obstitulo{arquitecturas de transformadores multimodales} (modelos preentrenados
-MMS y NLLB ajustados por \emph{fine-tuning}), mejora significativamente la comunicaci{\'o}n m{\'e}dico-paciente durante las consultas
-m{\'e}dicas en Cusco frente a la ausencia de apoyo tecnol{\'o}gico.
+Quechua--Espa{\~n}ol, basado en \obstitulo{Transformers} (modelos preentrenados
+MMS y NLLB ajustados por \emph{fine-tuning}), mejora significativamente la comunicaci{\'o}n m{\'e}dico-paciente durante la atenci{\'o}n
+m{\'e}dica en Cusco frente a la ausencia de apoyo tecnol{\'o}gico.
 \begin{itemize}
   \item \textbf{H1 (Diagn{\'o}stico} ---\obscuatro{proposici{\'o}n descriptiva}\textbf{):} \obscuatro{La
   comunicaci{\'o}n m{\'e}dico-paciente con pacientes quechuahablantes presenta barreras
@@ -252,6 +252,114 @@ Evaluaci{\'o}n & \texttt{jiwer} (WER), \texttt{sacrebleu} (BLEU/chrF); MOS por p
   \item Ejecuci{\'o}n de consultas simuladas bajo las condiciones experimentales.
   \item Registro de m{\'e}tricas y aplicaci{\'o}n de instrumentos de percepci{\'o}n.
 \end{enumerate}
+
+\subsection{M{\'e}todo propuesto para la adaptaci{\'o}n del m{\'o}dulo de traducci{\'o}n}
+\begin{bloqueObsCuatro}
+\noindent El paso~2 del procedimiento ---el ajuste del m{\'o}dulo de traducci{\'o}n--- concentra el
+aporte de la tesis y es, a la vez, el punto donde el antecedente m{\'a}s cercano encontr{\'o} su cuello
+de botella (BLEU $\approx$5.91 por datos cl{\'i}nicos escasos y ruidosos, \cite{QuispePalomino2026}).
+En lugar de abandonar la arquitectura en cascada ---inviable de sustituir por un modelo
+\emph{end-to-end} de voz a voz, que exigir{\'i}a un volumen de habla paralela \sig{quz}--es
+inexistente en este dominio---, se conserva el \emph{pipeline} modular y se ataca directamente el
+m{\'o}dulo de traducci{\'o}n con un m{\'e}todo de adaptaci{\'o}n de bajo recurso. El
+Algoritmo~\ref{alg:adaptacionMT} lo formaliza.
+\end{bloqueObsCuatro}
+
+\begin{algorithm}[H]
+\caption{\obscuatro{Adaptaci{\'o}n del m{\'o}dulo de traducci{\'o}n: transferencia dialectal
+quy$\rightarrow$quz con retrotraducci{\'o}n robusta y terminolog{\'i}a cl{\'i}nica}}
+\label{alg:adaptacionMT}
+\begin{algorithmic}[1]
+\Require Corpus paralelo \sig{quy}--es $P_{\mathrm{quy}}$; corpus cl{\'i}nico semilla \sig{quz}--es
+$P_{\mathrm{quz}}$; monoling{\"u}es $M_{\mathrm{quz}}$, $M_{\mathrm{es}}$; glosario cl{\'i}nico $G$;
+modelo de ruido ASR $\sigma$; modelo preentrenado $\theta_0$ (NLLB)
+\Ensure Modelo de traducci{\'o}n adaptado $\theta^{*}$
+\State $T \gets \textsc{EntrenarSegmentador}(M_{\mathrm{quz}})$ \Comment{(A) subpalabra consciente de la morfolog{\'i}a}
+\State $\theta \gets \textsc{FineTune}(\theta_0,\,P_{\mathrm{quy}};\,T)$ \Comment{(B) partir del dialecto con m{\'a}s recursos}
+\State $\theta \gets \textsc{FineTune}(\theta,\,P_{\mathrm{quz}};\,T)$ \Comment{adaptaci{\'o}n \sig{quy}$\to$\sig{quz}}
+\State $\lambda \gets \lambda_0$
+\For{$k = 1, \dots, K$}
+  \State $S_{\mathrm{quz}} \gets \theta(M_{\mathrm{es}};\ \mathrm{es}\!\to\!\mathrm{quz})$ \Comment{(C) retrotraducci{\'o}n}
+  \State $S_{\mathrm{es}} \gets \theta(M_{\mathrm{quz}};\ \mathrm{quz}\!\to\!\mathrm{es})$
+  \State $D_{\mathrm{syn}} \gets \{(S_{\mathrm{quz}},M_{\mathrm{es}})\}\cup\{(M_{\mathrm{quz}},S_{\mathrm{es}})\}$
+  \State $D_{\mathrm{syn}} \gets \textsc{InyectarGlosario}(D_{\mathrm{syn}},\,G)$ \Comment{(D) forzar t{\'e}rminos cl{\'i}nicos}
+  \State $D \gets \textsc{RuidoASR}(P_{\mathrm{quz}}\cup D_{\mathrm{syn}},\,\sigma)$ \Comment{(E) robustez a la cascada}
+  \State $\theta \gets \textsc{FineTune}(\theta,\,D;\ \mathrm{pesos}=\{\mathrm{real}\!:\!1,\ \mathrm{sint}\!:\!\lambda\})$
+  \State $\lambda \gets \gamma\,\lambda$ \Comment{decaimiento: confiar m{\'a}s en lo validado}
+  \If{chrF$(\theta,\mathrm{dev})$ no mejora en $p$ iteraciones}
+     \State \textbf{break}
+  \EndIf
+\EndFor
+\State \Return $\theta^{*} \gets \theta$
+\end{algorithmic}
+\end{algorithm}
+\vspace{-9pt}
+{\setlength{\parindent}{0pt}\notaAPA{\obscuatro{Elaboraci{\'o}n propia. $\theta$: pesos del traductor;
+$\lambda$: peso de los pares sint{\'e}ticos frente a los validados ($0<\gamma<1$); $K$, $p$: n{\'u}mero
+m{\'a}ximo de iteraciones y paciencia de parada temprana sobre el conjunto de validaci{\'o}n.}}}
+\par\vspace{\baselineskip}
+
+\begin{bloqueObsCuatro}
+\noindent El Algoritmo~\ref{alg:adaptacionMT} articula cinco componentes: \textbf{(A)}~una
+segmentaci{\'o}n en subpalabras consciente de la morfolog{\'i}a aglutinante del quechua, que reduce la
+dispersi{\'o}n l{\'e}xica \parencite{Chen202120}; \textbf{(B)}~la transferencia dialectal desde el
+quechua de Ayacucho (\sig{quy}), de mayor recurso, hacia el de Cusco (\sig{quz}); \textbf{(C)}~la
+retrotraducci{\'o}n iterativa \parencite{Gow-Smith2023192,Ahmed2023156}, que amplifica el corpus con
+pares sint{\'e}ticos a partir de texto monoling{\"u}e; \textbf{(D)}~la inyecci{\'o}n de un glosario
+cl{\'i}nico que fuerza la traducci{\'o}n correcta de los t{\'e}rminos cr{\'i}ticos para la seguridad del
+paciente; y \textbf{(E)}~el entrenamiento con ruido de ASR simulado, que hace al traductor robusto a
+los errores de la etapa previa y \emph{mitiga su propagaci{\'o}n} en la cascada ---sin renunciar a la
+modularidad del \emph{pipeline}---. El ponderado decreciente $\lambda$ prioriza progresivamente las
+referencias validadas por hablantes nativos sobre las sint{\'e}ticas.
+
+\noindent Las operaciones \textsc{RuidoASR} e \textsc{InyectarGlosario} concretan los componentes (E)
+y (D). La primera perturba el texto fuente con los errores t{\'i}picos del reconocedor ---sustituciones
+fon{\'e}ticamente cercanas, inserciones y elisiones estimadas a partir de la matriz de confusi{\'o}n del
+ASR sobre el conjunto de validaci{\'o}n---, de modo que el traductor aprenda a tolerarlos; la segunda
+reemplaza en los pares sint{\'e}ticos cada t{\'e}rmino cl{\'i}nico por su equivalente can{\'o}nico del
+glosario $G$, garantizando su traducci{\'o}n correcta. Conviene precisar, adem{\'a}s, que la
+retrotraducci{\'o}n (C) \emph{no} contradice el experimento de ablaci{\'o}n de la calidad del corpus
+(Tabla~\ref{tab:ablacion}): all{\'i} la condici{\'o}n de control emplea traducci{\'o}n autom{\'a}tica
+gen{\'e}rica como \emph{{\'u}nica} fuente de entrenamiento ---el atajo asociado al bajo desempe{\~n}o
+del antecedente---, mientras que aqu{\'i} la retrotraducci{\'o}n solo \emph{aumenta} un corpus semilla
+validado por hablantes nativos, con un peso $\lambda$ decreciente que subordina progresivamente lo
+sint{\'e}tico a lo validado.
+\end{bloqueObsCuatro}
+
+\subsubsection{\obscuatro{Ablaci{\'o}n de componentes del m{\'e}todo}}
+\begin{bloqueObsCuatro}
+\noindent Para cuantificar el aporte individual de cada componente del Algoritmo~\ref{alg:adaptacionMT}
+se realiza una ablaci{\'o}n por eliminaci{\'o}n sucesiva (\emph{leave-one-out}): partiendo del sistema
+completo se desactiva un componente a la vez, se reentrena bajo condiciones id{\'e}nticas ---misma
+partici{\'o}n, hiperpar{\'a}metros y conjunto de prueba--- y se mide la ca{\'i}da de chrF y de la tasa
+de preservaci{\'o}n cl{\'i}nica. El componente cuya desactivaci{\'o}n produce la mayor ca{\'i}da es el
+de mayor contribuci{\'o}n (Tabla~\ref{tab:ablacion-comp}). Esta ablaci{\'o}n \emph{de m{\'e}todo} es
+complementaria a la ablaci{\'o}n \emph{de calidad del corpus} (Tabla~\ref{tab:ablacion}), que a{\'i}sla
+el efecto de los datos; en conjunto permiten atribuir el desempe{\~n}o a causas identificables ---y no
+a un {\'u}nico resultado agregado---, estrategia con la que esta tesis busca evitar el desenlace del
+antecedente.
+\end{bloqueObsCuatro}
+
+\begin{table}[H]
+\centering
+\caption{\obscuatro{Dise{\~n}o de la ablaci{\'o}n de componentes del m{\'e}todo de adaptaci{\'o}n.}}
+\label{tab:ablacion-comp}
+\small
+\begin{tabularx}{\linewidth}{@{}l X >{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule\hdr{Componente desactivado} & \hdr{Efecto que a{\'i}sla} & \hdr{M{\'e}trica sensible} \\
+\midrule
+\obscuatro{(A) Segmentaci{\'o}n morfol{\'o}gica} & \obscuatro{Dispersi{\'o}n l{\'e}xica por morfolog{\'i}a aglutinante (vs.\ BPE gen{\'e}rico)} & \obscuatro{chrF} \\
+\obscuatro{(B) Transferencia dialectal}        & \obscuatro{Ganancia del pivote \sig{quy}$\to$\sig{quz} (vs.\ ajuste directo a \sig{quz})} & \obscuatro{chrF / BLEU} \\
+\obscuatro{(C) Retrotraducci{\'o}n}             & \obscuatro{Aporte del aumento sint{\'e}tico de datos} & \obscuatro{chrF} \\
+\obscuatro{(D) Glosario cl{\'i}nico}            & \obscuatro{Traducci{\'o}n correcta de t{\'e}rminos cr{\'i}ticos} & \obscuatro{Preservaci{\'o}n cl{\'i}nica} \\
+\obscuatro{(E) Robustez a ruido ASR}           & \obscuatro{Mitigaci{\'o}n de la propagaci{\'o}n de error en cascada} & \obscuatro{chrF (entrada con ruido ASR)} \\
+\bottomrule
+\end{tabularx}
+\notaAPA{\obscuatro{Elaboraci{\'o}n propia. Dise{\~n}o \emph{leave-one-out} sobre el
+Algoritmo~\ref{alg:adaptacionMT}: cada fila reporta la ca{\'i}da de desempe{\~n}o al retirar un
+componente manteniendo constante el resto. Complementa la ablaci{\'o}n de calidad del corpus
+(Tabla~\ref{tab:ablacion}).}}
+\end{table}
 
 \subsection{Protocolo de evaluaci{\'o}n}
 
@@ -434,7 +542,7 @@ derecho de retiro sin perjuicio y la anonimizaci{\'o}n de las grabaciones consti
 % ----- barra de Tema (APA: sin relleno de color, solo borde) -----
 \setlength{\fboxsep}{6pt}%
 \noindent\fcolorbox{black}{white}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\centering
-  \footnotesize\textbf{Tema:} Desarrollo de un sistema bidireccional de traducci{\'o}n de voz Quechua--Espa{\~n}ol mediante \obstitulo{arquitecturas de transformadores multimodales} para consultas m{\'e}dicas en Cusco}}
+  \footnotesize\textbf{Tema:} Traducci{\'o}n bidireccional de voz Quechua--Espa{\~n}ol mediante \obstitulo{Transformers} para la atenci{\'o}n m{\'e}dica en Cusco}}
 \vspace{2pt}
 
 \fontsize{7}{8.3}\selectfont
@@ -449,7 +557,7 @@ derecho de retiro sin perjuicio y la anonimizaci{\'o}n de las grabaciones consti
 \hdr{Nivel} & \hdr{Problema} & \hdr{Objetivo} & \hdr{Hip{\'o}tesis} & \hdr{Variables} & \hdr{Dimensiones / indicadores} & \hdr{Metodolog{\'i}a} \\
 \midrule
 \celnivel{General} &
-{\textquestiondown}C{\'o}mo desarrollar el sistema bidireccional de traducci{\'o}n de voz QU--ES para la comunicaci{\'o}n m{\'e}dico-paciente, mediante \obstitulo{arquitecturas de transformadores multimodales}, en Cusco? &
+{\textquestiondown}C{\'o}mo desarrollar el sistema bidireccional de traducci{\'o}n de voz QU--ES para la comunicaci{\'o}n m{\'e}dico-paciente, mediante \obstitulo{Transformers}, en Cusco? &
 Desarrollar el sistema mediante el ajuste de modelos preentrenados (MMS, NLLB) para la comunicaci{\'o}n m{\'e}dico-paciente en Cusco. &
 Mejora significativamente la comunicaci{\'o}n m{\'e}dico-paciente frente a la ausencia de apoyo. &
 \textbf{VI:} Uso y modalidad (texto / texto+voz). \textbf{VD:} Precisi{\'o}n, voz, comprensi{\'o}n. &
@@ -464,7 +572,7 @@ Cobertura l{\'e}xica; \% de concordancia. &
 Nivel descriptivo; juicio de expertos; fichas de validaci{\'o}n. \\
 \celnivel{Espec{\'i}fico 2 (Construcci{\'o}n)} &
 {\textquestiondown}C{\'o}mo desarrollar el sistema (corpus + \emph{fine-tuning} de MMS y NLLB \sig{quy}$\to$\sig{quz} + \emph{pipeline})? &
-Desarrollar el sistema: corpus + \emph{fine-tuning} de MMS y NLLB (\sig{quy}$\to$\sig{quz}), integrados en el \emph{pipeline}. &
+Desarrollar el sistema: corpus + \emph{fine-tuning} de MMS y NLLB (\sig{quy}$\to$\sig{quz}), integrados en el \emph{pipeline} \obscuatro{(Algoritmo~\ref{alg:adaptacionMT})}. &
 El \emph{fine-tuning} reduce el WER y mejora el BLEU/chrF frente a los modelos sin ajustar. &
 Modelo (base vs.\ ajustado); \emph{pipeline}. &
 WER; BLEU; chrF; latencia (s). &

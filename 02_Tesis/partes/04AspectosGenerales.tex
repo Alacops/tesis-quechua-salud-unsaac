@@ -33,7 +33,7 @@ combina hoy con una oportunidad tecnol{\'o}gica inexistente hace pocos a{\~n}os.
 \noindent De las miles de lenguas que se hablan en el mundo, solo una peque{\~n}a fracci{\'o}n cuenta
 con recursos digitales suficientes para sostener tecnolog{\'i}as del lenguaje; la gran mayor{\'i}a
 son \emph{lenguas de bajo recurso}, con escasa o nula presencia en los sistemas de voz y
-traducci{\'o}n autom{\'a}tica \parencite{joshi2020diversity}. Esta asimetr{\'i}a digital reproduce, en
+traducci{\'o}n autom{\'a}tica \parencite{joshi2020diversity,mager2021americasnlp}. Esta asimetr{\'i}a digital reproduce, en
 el plano tecnol{\'o}gico, las desigualdades que ya enfrentan sus hablantes en el acceso a servicios
 b{\'a}sicos.
 
@@ -41,14 +41,15 @@ b{\'a}sicos.
 sanitario, la comunicaci{\'o}n entre un profesional de salud y un paciente que no comparten la misma
 lengua es un problema reconocido a escala global: la barrera idiom{\'a}tica compromete la
 anamnesis, el diagn{\'o}stico, el consentimiento informado y la adherencia al tratamiento
-\parencite{alshamsi2020barreras}, y por ello el derecho de la persona a ser atendida en su lengua
+\parencite{alshamsi2020barreras,begazo2026}, y por ello el derecho de la persona a ser atendida en su lengua
 materna se considera un componente de la calidad y la seguridad del acto m{\'e}dico.
 
-\noindent En paralelo, el procesamiento del lenguaje natural ha experimentado un cambio de
+\noindent En paralelo, el procesamiento del lenguaje natural (PLN)\label{ab:pln} ---rama de la
+inteligencia artificial (IA)\label{ab:ia}--- ha experimentado un cambio de
 paradigma que abre una ventana de oportunidad para estas lenguas. La estrategia dominante ya no es
-entrenar modelos desde cero ---inviable con pocos datos---, sino adaptar (\emph{fine-tuning})
-grandes modelos multiling{\"u}es preentrenados que incorporan cientos de idiomas: en la voz, MMS
-\parencite{pratap2024mms} y Whisper \parencite{radford2023whisper}; en la traducci{\'o}n, NLLB
+entrenar modelos desde cero ---inviable con pocos datos---, sino adaptar (\emph{fine-tuning}\label{tg:finetuning})
+grandes modelos multiling{\"u}es preentrenados\label{tg:preentrenado} que incorporan cientos de idiomas: en la voz, MMS\label{ab:mms}
+\parencite{pratap2024mms} y Whisper \parencite{radford2023whisper}; en la traducci{\'o}n, NLLB\label{ab:nllb}
 \parencite{costajussa2022nllb}.
 
 \noindent Competencias internacionales como AmericasNLP
@@ -80,7 +81,7 @@ una lengua es tambi{\'e}n una forma de sostener los derechos de sus hablantes.
 El Per{\'u} es un pa{\'i}s plurilingüe en el que el quechua es la lengua originaria con mayor
 n{\'u}mero de hablantes. Los Censos Nacionales 2017 registran a millones de peruanos que declaran
 el quechua como lengua materna, con una marcada concentraci{\'o}n en la sierra sur
-\parencite{inei2017}.
+\parencite{inei2017}\label{ab:inei}.
 \begin{bloqueObsDos}
 \noindent El Estado reconoce el car{\'a}cter multiling{\"u}e del pa{\'i}s y el derecho de los
 ciudadanos a relacionarse con las instituciones p{\'u}blicas en su lengua materna; sin embargo, en
@@ -95,7 +96,7 @@ las zonas andinas \parencite{dispurse2023}.
 \noindent Esta doble barrera ---de idioma y de
 alfabetizaci{\'o}n--- implica que una soluci{\'o}n tecnol{\'o}gica pertinente para el pa{\'i}s no
 puede basarse solo en texto, sino que debe operar principalmente por \emph{voz}. En el plano
-institucional ya existen se{\~n}ales de respuesta: EsSalud reactiv{\'o} en 2023 una central
+institucional ya existen se{\~n}ales de respuesta: EsSalud\label{ab:essalud} reactiv{\'o} en 2023 una central
 telef{\'o}nica de atenci{\'o}n en quechua \parencite{essalud2023}, y la comunidad acad{\'e}mica
 peruana ha producido recursos y modelos iniciales para el quechua en reconocimiento, traducci{\'o}n
 y s{\'i}ntesis de voz, aunque ninguno orientado a la consulta m{\'e}dica.
@@ -204,28 +205,32 @@ bidireccional, para asistir esa interacci{\'o}n cl{\'i}nica.
 
 \subsection{Tecnolog{\'i}a o m{\'e}todo}
 El estado del arte en procesamiento del lenguaje natural ofrece hoy una oportunidad que no
-exist{\'i}a hace pocos a{\~n}os. La estrategia dominante para lenguas de bajo recurso ya no consiste
+exist{\'i}a hace pocos a{\~n}os. La estrategia dominante para lenguas de bajo recurso\label{tg:bajorecurso} ya no consiste
 en entrenar modelos desde cero, sino en adaptar (\emph{fine-tuning}) grandes modelos multiling{\"u}es
 preentrenados.
 
 \obstitulo{\noindent Todos estos modelos comparten una misma base: la \textbf{arquitectura
-Transformer}, hoy el est{\'a}ndar de vanguardia para procesar voz y texto ---la misma tecnolog{\'i}a
+Transformer}\label{ab:transformer}, hoy el est{\'a}ndar de vanguardia para procesar voz y texto ---la misma tecnolog{\'i}a
 que sostiene a sistemas como Whisper, los traductores neuronales modernos y los grandes modelos de
 lenguaje---. Su mecanismo de \emph{autoatenci{\'o}n} pondera el contexto completo de la secuencia, lo
-que la hace especialmente apta para una lengua aglutinante y polisint{\'e}tica
+que la hace especialmente apta para una lengua aglutinante y polisint{\'e}tica\label{tg:polisintetica}
 como el quechua, donde una sola palabra concentra gran parte de la informaci{\'o}n gramatical. Por
 operar de forma nativa sobre dos modalidades ---audio y texto---, se habla de \textbf{arquitecturas
-de transformadores multimodales}.}
+de transformadores multimodales}.\obsrcuatro{\footnote{El calificativo \emph{multimodal} describe la
+\textbf{arquitectura} de los modelos, que opera de forma nativa sobre dos modalidades ---audio y
+texto---; no significa que el sistema reciba m{\'u}ltiples tipos de entrada del usuario (texto,
+im{\'a}genes, etc.). La \textbf{interacci{\'o}n} m{\'e}dico-paciente es \textbf{por voz en ambos
+sentidos}: tanto la entrada como la salida son habladas.}}}
 
 En la voz, el proyecto MMS \parencite{pratap2024mms} cubre el quechua de Cusco
-(\sig{quz}) en reconocimiento y s{\'i}ntesis; Whisper \parencite{radford2023whisper} declara una
+(\sig{quz})\label{ab:quz} en reconocimiento y s{\'i}ntesis; Whisper \parencite{radford2023whisper} declara una
 cobertura marginal del quechua y se reserva como l{\'i}nea base. En traducci{\'o}n, NLLB
-\parencite{costajussa2022nllb} incluye el quechua de Ayacucho (\sig{quy}) y no el de Cusco, por lo
+\parencite{costajussa2022nllb} incluye el quechua de Ayacucho (\sig{quy})\label{ab:quy} y no el de Cusco, por lo
 que el par debe adaptarse a \sig{quz} ---esa brecha dialectal es el n{\'u}cleo del aporte
 t{\'e}cnico---.
 
 Existen adem{\'a}s antecedentes de traducci{\'o}n neural para esta lengua
-polisint{\'e}tica \parencite{ortega2020quechua,mager2021americasnlp} y recursos como el corpus
+polisint{\'e}tica \parencite{ortega2020quechua,mager2021americasnlp,Ortega2025260} y recursos como el corpus\label{tg:corpus}
 \emph{Huqariq} \parencite{zevallos2022huqariq}.
 
 \subsection{Vac{\'i}o de investigaci{\'o}n}
@@ -244,14 +249,14 @@ precisi{\'o}n y la comprensi{\'o}n frente a la ausencia de apoyo tecnol{\'o}gico
 
 \subsubsection{Problema general}
 {\textquestiondown}\obsdos{C{\'o}mo \emph{desarrollar un sistema bidireccional de traducci{\'o}n de voz
-Quechua--Espa{\~n}ol} \emph{mediante \obstitulo{arquitecturas de transformadores multimodales}} (ajuste fino de los
-modelos preentrenados MMS y NLLB) \emph{para la comunicaci{\'o}n m{\'e}dico-paciente en las consultas m{\'e}dicas en Cusco}?}
+Quechua--Espa{\~n}ol} \emph{mediante \obstitulo{Transformers}} (ajuste fino de los
+modelos preentrenados MMS y NLLB) \emph{para la comunicaci{\'o}n m{\'e}dico-paciente en la atenci{\'o}n m{\'e}dica en Cusco}?}
 
 \subsubsection{Problemas espec{\'i}ficos}
 \begin{enumerate}
   \item \obsdos{\textbf{(PE1 --- Diagn{\'o}stico).} {\textquestiondown}Cu{\'a}les son las barreras de comunicaci{\'o}n entre el personal de salud y los pacientes quechuahablantes, y qu{\'e} debe contener el corpus cl{\'i}nico Quechua--Espa{\~n}ol (triaje, s{\'i}ntomas e indicaciones) para poder ajustar los modelos? \textbf{Aporte:} Permite construir el corpus cl{\'i}nico etiquetado; sin esos datos no es posible ajustar los modelos.}
-  \item \obsdos{\textbf{(PE2 --- Construcci{\'o}n).} {\textquestiondown}C{\'o}mo construir el sistema de traducci{\'o}n por voz, ajustando (\emph{fine-tuning}) los modelos preentrenados MMS y NLLB ---del quechua de Ayacucho (\sig{quy}) al de Cusco (\sig{quz})--- e integr{\'a}ndolos en un \emph{pipeline} ASR+MT+TTS? \textbf{Aporte:} Es el n{\'u}cleo de la soluci{\'o}n: el sistema con el modelo de traducci{\'o}n adaptado al dominio cl{\'i}nico y a la variante de Cusco.}
-  \item \obsdos{\textbf{(PE3 --- Validaci{\'o}n).} {\textquestiondown}En qu{\'e} medida el sistema mejora la precisi{\'o}n de la traducci{\'o}n (WER, BLEU, chrF), la calidad de la voz (MOS) y la comprensi{\'o}n entre el m{\'e}dico y el paciente, frente a no contar con apoyo tecnol{\'o}gico? \textbf{Aporte:} Demuestra si el sistema resuelve el problema general.}
+  \item \obsdos{\textbf{(PE2 --- Construcci{\'o}n).} {\textquestiondown}C{\'o}mo construir el sistema de traducci{\'o}n por voz, ajustando (\emph{fine-tuning}) los modelos preentrenados MMS y NLLB ---del quechua de Ayacucho (\sig{quy}) al de Cusco (\sig{quz})--- e integr{\'a}ndolos en un \emph{pipeline}\label{tg:pipeline} ASR\label{ab:asr}+MT\label{ab:mt}+TTS\label{ab:tts}? \textbf{Aporte:} Es el n{\'u}cleo de la soluci{\'o}n: el sistema con el modelo de traducci{\'o}n adaptado al dominio cl{\'i}nico y a la variante de Cusco.}
+  \item \obsdos{\textbf{(PE3 --- Validaci{\'o}n).} {\textquestiondown}En qu{\'e} medida el sistema mejora la precisi{\'o}n de la traducci{\'o}n (WER\label{ab:wer}, BLEU\label{ab:bleu}, chrF\label{ab:chrf}), la calidad de la voz (MOS\label{ab:mos}) y la comprensi{\'o}n entre el m{\'e}dico y el paciente, frente a no contar con apoyo tecnol{\'o}gico? \textbf{Aporte:} Demuestra si el sistema resuelve el problema general.}
 \end{enumerate}
 
 \subsection{Propuesta de soluci{\'o}n}
@@ -267,14 +272,20 @@ concentran en el \textbf{m{\'o}dulo de traducci{\'o}n} ---la adaptaci{\'o}n dial
 antecedente m{\'a}s cercano \parencite{QuispePalomino2026}---, mientras que el reconocimiento (MMS) y
 la s{\'i}ntesis (MMS-TTS) se integran como componentes del \emph{prototipo demostrador} que habilita
 el di{\'a}logo por voz. As{\'i}, el {\'e}xito se mide por la mejora del componente donde la evidencia
-previa se estanc{\'o}, y no por la mera integraci{\'o}n de los m{\'o}dulos.}
+previa se estanc{\'o}, y no por la mera integraci{\'o}n de los m{\'o}dulos. Concretamente, ese aporte se
+materializa en un \textbf{m{\'e}todo de adaptaci{\'o}n de bajo recurso} (Cap{\'i}tulo~III,
+Algoritmo~\ref{alg:adaptacionMT}) que combina transferencia dialectal \sig{quy}$\to$\sig{quz}, aumento
+del corpus por retrotraducci{\'o}n, inyecci{\'o}n de terminolog{\'i}a cl{\'i}nica y entrenamiento robusto
+al ruido del reconocedor; su validez se somete a dos ablaciones complementarias ---de \emph{m{\'e}todo}
+(\emph{leave-one-out} de componentes) y de \emph{calidad del corpus}---, de modo que la mejora quede
+atribuida a causas identificables y no a un resultado agregado.}
 
 \subsection{Objetivos}
 
 \subsubsection{Objetivo general}
 \nuevo{Desarrollar un sistema bidireccional de traducci{\'o}n de voz Quechua--Espa{\~n}ol para la
-comunicaci{\'o}n m{\'e}dico-paciente, mediante \obstitulo{arquitecturas de transformadores multimodales} (ajuste fino
-de los modelos preentrenados MMS y NLLB), en las consultas m{\'e}dicas en Cusco.}
+comunicaci{\'o}n m{\'e}dico-paciente, mediante \obstitulo{Transformers} (ajuste fino
+de los modelos preentrenados MMS y NLLB), en la atenci{\'o}n m{\'e}dica en Cusco.}
 
 \subsubsection{Objetivos espec{\'i}ficos}
 \begin{enumerate}
@@ -287,7 +298,7 @@ de los modelos preentrenados MMS y NLLB), en las consultas m{\'e}dicas en Cusco.
 \noindent La investigaci{\'o}n se justifica en cuatro dimensiones:
 \begin{itemize}\setlength{\itemsep}{1pt}
   \item \textbf{Te{\'o}rica:} Aporta evidencia emp{\'i}rica del desempe{\~n}o de modelos
-  preentrenados \obstitulo{basados en arquitecturas de transformadores multimodales} en una lengua
+  preentrenados \obstitulo{basados en \emph{Transformers}} en una lengua
   de bajo recurso y morfolog{\'i}a aglutinante compleja.
   \item \textbf{Pr{\'a}ctica:} Entrega un prototipo piloteable en un centro de salud.
   \item \textbf{Social:} Ataca una inequidad documentada en el acceso a la salud

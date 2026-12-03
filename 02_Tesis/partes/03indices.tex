@@ -31,27 +31,28 @@ $\mathcal{L}$ & Funci{\'o}n de p{\'e}rdida (entrop{\'i}a cruzada) del entrenamie
 \clearpage                                          % Índice de abreviaturas
 \section*{\'Indice de abreviaturas}
 \addcontentsline{toc}{section}{\'Indice de abreviaturas}
-\begin{longtable}{@{}p{3cm} p{12cm}@{}}
-\toprule\hdr{Sigla} & \hdr{Significado} \\
+\begin{longtable}{@{}p{2.6cm} p{10.6cm} p{1.6cm}@{}}
+\toprule\hdr{Sigla} & \hdr{Significado} & \hdr{\obsrcuatro{P{\'a}gina}} \\
 \midrule \endhead
-IA      & Inteligencia artificial \\
-PLN     & Procesamiento del lenguaje natural \\
-ASR     & Reconocimiento autom{\'a}tico del habla (\emph{Automatic Speech Recognition}) \\
-STT     & Voz a texto (\emph{Speech-to-Text}) \\
-TTS     & S{\'i}ntesis de voz (\emph{Text-to-Speech}) \\
-MT      & Traducci{\'o}n autom{\'a}tica (\emph{Machine Translation}) \\
-MMS     & \emph{Massively Multilingual Speech} (Meta) \\
-NLLB    & \emph{No Language Left Behind} (Meta) \\
-WER     & Tasa de error de palabra (\emph{Word Error Rate}) \\
-BLEU    & \emph{Bilingual Evaluation Understudy} \\
-chrF    & \emph{Character n-gram F-score} \\
-MOS     & \emph{Mean Opinion Score} \\
-quz     & Quechua Collao / Cusco (c{\'o}digo ISO 639-3)\destino{sig:quz} \\
-quy     & Quechua Ayacucho (c{\'o}digo ISO 639-3)\destino{sig:quy} \\
-Transformer & \nuevo{Arquitectura de red neuronal basada en autoatenci{\'o}n (base de MMS/NLLB)} \\
-INEI    & Instituto Nacional de Estad{\'i}stica e Inform{\'a}tica \\
-EsSalud & Seguro Social de Salud del Per{\'u} \\
-UNSAAC  & Universidad Nacional de San Antonio Abad del Cusco \\
+IA      & Inteligencia artificial & \obsrcuatro{\pageref{ab:ia}} \\
+PLN     & Procesamiento del lenguaje natural & \obsrcuatro{\pageref{ab:pln}} \\
+ASR     & Reconocimiento autom{\'a}tico del habla (\emph{Automatic Speech Recognition}) & \obsrcuatro{\pageref{ab:asr}} \\
+STT     & Voz a texto (\emph{Speech-to-Text}) & \obsrcuatro{\pageref{ab:stt}} \\
+TTS     & S{\'i}ntesis de voz (\emph{Text-to-Speech}) & \obsrcuatro{\pageref{ab:tts}} \\
+MT      & Traducci{\'o}n autom{\'a}tica (\emph{Machine Translation}) & \obsrcuatro{\pageref{ab:mt}} \\
+MMS     & \emph{Massively Multilingual Speech} (Meta) & \obsrcuatro{\pageref{ab:mms}} \\
+NLLB    & \emph{No Language Left Behind} (Meta) & \obsrcuatro{\pageref{ab:nllb}} \\
+WER     & Tasa de error de palabra (\emph{Word Error Rate}) & \obsrcuatro{\pageref{ab:wer}} \\
+BLEU    & \emph{Bilingual Evaluation Understudy} & \obsrcuatro{\pageref{ab:bleu}} \\
+chrF    & \emph{Character n-gram F-score} & \obsrcuatro{\pageref{ab:chrf}} \\
+MOS     & \emph{Mean Opinion Score} & \obsrcuatro{\pageref{ab:mos}} \\
+quz     & Quechua Collao / Cusco (c{\'o}digo ISO 639-3)\destino{sig:quz} & \obsrcuatro{\pageref{ab:quz}} \\
+quy     & Quechua Ayacucho (c{\'o}digo ISO 639-3)\destino{sig:quy} & \obsrcuatro{\pageref{ab:quy}} \\
+qxp     & Quechua sure{\~n}o (variedad del corpus Common Voice; engloba \sig{quy} y \sig{quz}) & \obsrcuatro{\pageref{ab:qxp}} \\
+Transformer & \nuevo{Arquitectura de red neuronal basada en autoatenci{\'o}n (base de MMS/NLLB)} & \obsrcuatro{\pageref{ab:transformer}} \\
+INEI    & Instituto Nacional de Estad{\'i}stica e Inform{\'a}tica & \obsrcuatro{\pageref{ab:inei}} \\
+EsSalud & Seguro Social de Salud del Per{\'u} & \obsrcuatro{\pageref{ab:essalud}} \\
+UNSAAC  & Universidad Nacional de San Antonio Abad del Cusco & \obsrcuatro{\pageref{ab:unsaac}} \\
 \bottomrule
 \end{longtable}
 
@@ -63,15 +64,15 @@ UNSAAC  & Universidad Nacional de San Antonio Abad del Cusco \\
 \clearpage                                          % Glosario de términos
 \section*{Glosario de t{\'e}rminos}
 \addcontentsline{toc}{section}{Glosario de t{\'e}rminos}
-\begin{longtable}{@{}p{3.6cm} p{11.4cm}@{}}
-\toprule\hdr{T{\'e}rmino} & \hdr{Definici{\'o}n} \\
+\begin{longtable}{@{}p{3.4cm} p{9.8cm} p{1.6cm}@{}}
+\toprule\hdr{T{\'e}rmino} & \hdr{Definici{\'o}n} & \hdr{\obsrcuatro{P{\'a}gina}} \\
 \midrule \endhead
-Corpus                  & Conjunto estructurado de textos o grabaciones usado para entrenar o evaluar modelos.\destino{glo:corpus} \\
-Fine-tuning             & Ajuste de un modelo preentrenado con datos de un dominio espec{\'i}fico.\destino{glo:finetuning} \\
-Lengua de bajo recurso  & Idioma con escasez de datos digitales para entrenar modelos de PLN.\destino{glo:bajorecurso} \\
-Modelo preentrenado     & Modelo entrenado sobre grandes vol{\'u}menes de datos, reutilizable mediante ajuste.\destino{glo:preentrenado} \\
-Lengua polisint{\'e}tica & Lengua que concentra mucha informaci{\'o}n gramatical en una sola palabra, como el quechua.\destino{glo:polisintetica} \\
-Pipeline                & Secuencia encadenada de etapas (voz $\to$ texto $\to$ traducci{\'o}n $\to$ voz).\destino{glo:pipeline} \\
+Corpus                  & Conjunto estructurado de textos o grabaciones usado para entrenar o evaluar modelos.\destino{glo:corpus} & \obsrcuatro{\pageref{tg:corpus}} \\
+Fine-tuning             & Ajuste de un modelo preentrenado con datos de un dominio espec{\'i}fico.\destino{glo:finetuning} & \obsrcuatro{\pageref{tg:finetuning}} \\
+Lengua de bajo recurso  & Idioma con escasez de datos digitales para entrenar modelos de PLN.\destino{glo:bajorecurso} & \obsrcuatro{\pageref{tg:bajorecurso}} \\
+Modelo preentrenado     & Modelo entrenado sobre grandes vol{\'u}menes de datos, reutilizable mediante ajuste.\destino{glo:preentrenado} & \obsrcuatro{\pageref{tg:preentrenado}} \\
+Lengua polisint{\'e}tica & Lengua que concentra mucha informaci{\'o}n gramatical en una sola palabra, como el quechua.\destino{glo:polisintetica} & \obsrcuatro{\pageref{tg:polisintetica}} \\
+Pipeline                & Secuencia encadenada de etapas (voz $\to$ texto $\to$ traducci{\'o}n $\to$ voz).\destino{glo:pipeline} & \obsrcuatro{\pageref{tg:pipeline}} \\
 \bottomrule
 \end{longtable}
 

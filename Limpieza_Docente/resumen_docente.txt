@@ -1,0 +1,206 @@
+Reproducibilidad: python=3.13.3 pandas=2.3.3 numpy=2.3.2 SEED=42 N_AUDIO=2000
+
+==========================================================================
+4.1.1  PERFILADO INICIAL (head / info / describe)
+==========================================================================
+Forma inicial: N = 22727 registros, p = 19 columnas.
+
+-- df.info() --
+<class 'pandas.core.frame.DataFrame'>
+RangeIndex: 22727 entries, 0 to 22726
+Data columns (total 19 columns):
+ #   Column           Non-Null Count  Dtype  
+---  ------           --------------  -----  
+ 0   client_id        22727 non-null  object 
+ 1   path             22727 non-null  object 
+ 2   sentence_id      22727 non-null  object 
+ 3   sentence         22727 non-null  object 
+ 4   sentence_domain  22705 non-null  object 
+ 5   up_votes         22727 non-null  int64  
+ 6   down_votes       22727 non-null  int64  
+ 7   age              22494 non-null  object 
+ 8   gender           16387 non-null  object 
+ 9   accents          8371 non-null   object 
+ 10  variant          0 non-null      float64
+ 11  locale           22727 non-null  object 
+ 12  segment          0 non-null      float64
+ 13  dur_ms           22727 non-null  int64  
+ 14  dur_s            22727 non-null  float64
+ 15  n_chars          22727 non-null  int64  
+ 16  n_words          22727 non-null  int64  
+ 17  cps              22727 non-null  float64
+ 18  net_votes        22727 non-null  int64  
+dtypes: float64(4), int64(6), object(9)
+memory usage: 3.3+ MB
+
+-- df.describe() (numéricas derivadas) --
+          dur_s   n_chars   n_words       cps  up_votes  down_votes  net_votes
+count  22727.00  22727.00  22727.00  22727.00  22727.00    22727.00   22727.00
+mean       4.83     34.58      3.99      7.27      2.76        0.15       2.61
+std        1.37     10.30      1.21      1.51      0.98        0.45       1.05
+min        1.80     11.00      1.00      1.93      2.00        0.00       1.00
+25%        3.89     28.00      3.00      6.28      2.00        0.00       2.00
+50%        4.61     33.00      4.00      7.22      2.00        0.00       2.00
+75%        5.51     40.00      5.00      8.20      4.00        0.00       4.00
+max       14.94     83.00     10.00     15.65      8.00        6.00       6.00
+
+==========================================================================
+4.1.2  LIMPIEZA TABULAR (duplicados, nulos, errores, outliers IQR)
+==========================================================================
+Duplicados exactos (toda la fila): 0
+Rutas de audio repetidas (path)  : 0
+Frases únicas / total: 2067 / 22727 (cada frase ~11 grabaciones).
+  -> repetir frase NO es error (multi-hablante), pero EXIGE partición por frase/hablante para evitar fuga (se aplica en 4.3.2).
+
+-- Nulos por columna (con faltantes) --
+                 nulos     pct
+variant          22727  100.00
+segment          22727  100.00
+accents          14356   63.17
+gender            6340   27.90
+age                233    1.03
+sentence_domain     22    0.10
+Decisión de nulos (justificada):
+  * age/gender/accents -> categoría 'unknown' (metadato demográfico; NO invalida
+    el par audio+texto; borrar perdería la mayor parte del corpus).
+  * variant/segment -> columnas vacías/constantes: se ELIMINAN (no aportan).
+
+Errores de formato: 76 filas con 'sentence_domain' de tokens repetidos -> normalizado a domains / n_domains / is_healthcare.
+Columnas eliminadas (constantes/vacías/redundantes): ['locale', 'segment', 'sentence_id', 'variant']
+
+Outliers IQR (Tukey) — solo DETECCIÓN:
+  dur_s: fuera de [1.46, 7.94] s
+  cps  : fuera de [3.41, 11.07] car/s
+  -> 1074 filas marcadas (4.7%). Se revisan y se excluyen
+     del set de entrenamiento en 4.3 (duraciones/velocidades implausibles para ASR).
+
+==========================================================================
+4.1.3  LIMPIEZA ACÚSTICA (muestra de 2000 clips: SNR, silencios)
+==========================================================================
+  analizados 250/2000 clips...
+  analizados 500/2000 clips...
+  analizados 750/2000 clips...
+  analizados 1000/2000 clips...
+  analizados 1250/2000 clips...
+  analizados 1500/2000 clips...
+  analizados 1750/2000 clips...
+  analizados 2000/2000 clips...
+
+Homologación técnica: TODOS los clips son MP3 -> se decodifican a WAV 16 kHz mono (formato único exigido) en la fase de preparación (4.3.3).
+Control de calidad acústica (sobre la muestra):
+  * audios corruptos / ilegibles     : 0
+  * silencio > 50% de la grabación    : 362 (18.1%)
+  * SNR estimada < 10 dB (ruidosos)   : 0 (0.0%)
+  * duración real < 1 s (muy cortos)  : 0
+  Resumen SNR (dB): mediana=38.2, p10=31.7, p90=46.1
+  Resumen %silencio: mediana=41.8%, p90=54.2%
+Decisión: se descartan del entrenamiento los clips corruptos, con silencio>50% o SNR<10 dB (criterio acústico del docente), además del filtro tabular.
+
+==========================================================================
+4.2.1  ANÁLISIS UNIVARIADO (histogramas, boxplots, barras)
+==========================================================================
+gender: {'female_feminine': np.int64(16079), 'unknown': np.int64(6340), 'male_masculine': np.int64(308)}
+concentración: 1 hablante aporta 2013 clips (8.9%); mediana=110 clips/hablante.
+
+==========================================================================
+4.2.2  PRUEBAS DE NORMALIDAD (Shapiro / K-S + Q-Q)
+==========================================================================
+El docente exige justificar POR QUÉ se usa Pearson o Spearman: se prueba la
+normalidad de las numéricas. n es grande (>5000) -> Shapiro se corre sobre una
+submuestra de 5000 (su estadístico se satura con n grande); K-S sobre todo.
+  dur_s   : Shapiro W=0.915 p=1.5e-46 | K-S D=0.089 p=8.2e-158  -> NO normal
+  n_chars : Shapiro W=0.962 p=2.1e-34 | K-S D=0.086 p=3.0e-145  -> NO normal
+  cps     : Shapiro W=0.989 p=1.2e-19 | K-S D=0.024 p=3.3e-12  -> NO normal
+Conclusión: las variables NO son normales (colas pesadas por outliers) -> el mapa
+de calor PRINCIPAL es el de SPEARMAN (monótono, robusto), como recomienda el docente
+para tesis experimentales; Pearson se reporta como complemento.
+
+==========================================================================
+4.2.3  MAPA DE CALOR NUMÉRICO (Pearson / Spearman)
+==========================================================================
+n_chars~dur_s: Pearson=0.71 Spearman=0.71 (relación fuerte y monótona).
+Par más correlacionado (Spearman): up_votes~net_votes = 0.88.
+Lectura: ninguna |r|>0,85 entre predictoras independientes -> sin multicolinealidad
+grave (se confirma con VIF en 4.2.4). up_votes/net_votes sí son redundantes por
+construcción (net = up - down) y no se usan juntas como features.
+
+==========================================================================
+4.2.4  MULTICOLINEALIDAD (VIF = 1 / (1 - R²))
+==========================================================================
+  VIF[n_chars   ] =   23.10  <- ALTA (>5)
+  VIF[dur_s     ] =   17.09  <- ALTA (>5)
+  VIF[cps       ] =   10.74  <- ALTA (>5)
+  VIF[n_words   ] =    3.60
+  VIF[up_votes  ] =    1.02
+  VIF[down_votes] =    1.02
+Lectura: VIF alto en n_chars/n_words/cps/dur_s es ESPERADO (cps=n_chars/dur_s;
+n_words∝n_chars): son medidas de la misma 'longitud'. Para el ASR NO se usan como
+features tabulares (el modelo ve audio); el VIF se reporta por rigor metodológico.
+
+==========================================================================
+4.2.5  MAPA DE CALOR CATEGÓRICO (Cramér's V, 0 a 1)
+==========================================================================
+               gender   age  accents  is_healthcare
+gender           1.00  0.36     0.43            0.0
+age              0.36  1.00     0.51            0.0
+accents          0.43  0.51     1.00            0.0
+is_healthcare    0.00  0.00     0.00            1.0
+Escala del docente: <0,10 nula · 0,10-0,30 débil · 0,30-0,50 moderada · >0,50 fuerte.
+Lectura: entre las DEMOGRÁFICAS hay asociación moderada (edad~acento≈0,51;
+género~acento≈0,43): el acento covaría con edad y género. En cambio, is_healthcare
+es INDEPENDIENTE de la demografía (V≈0) -> el subconjunto de salud NO está sesgado
+por género/edad/acento (hallazgo favorable). Aun así, el desbalance severo de
+'gender' obliga a estratificar el WER por género para no enmascarar sesgos del ASR.
+
+==========================================================================
+4.2.6  MAPA DE CALOR DE AUDIO (Mel-espectrograma) — el 'mapa' del audio
+==========================================================================
+Ejemplos (salud) a 16000 Hz mono. El Mel-espectrograma es el mapa de calor exigido
+para audio: color intenso = más energía en esa banda de frecuencia y tiempo. Es la
+representación que consume el ASR (vía features Mel/MFCC, ver 4.3.3).
+
+==========================================================================
+4.2.7  CAPA DE TEXTO (transcripción quechua: top términos, longitud)
+==========================================================================
+Vocabulario: 4677 tipos; 90664 ocurrencias.
+Top-10 términos: chay(1456), mana(1168), kay(892), huk(739), manan(546), hatun(440), allin(422), payqa(380), ima(374), wasi(372)
+Nota: la limpieza de texto para ASR NO elimina stopwords ni lematiza (se necesita
+la transcripción literal); sí normaliza ortografía preservando la glotalización
+(ver 4.3.2). El mapa de co-ocurrencia del docente aplica a tareas de NLP temático,
+no a la transcripción fonética, por lo que no es pertinente aquí.
+
+==========================================================================
+4.2.8  VARIABLE OBJETIVO (is_healthcare: foco clínico de la tesis)
+==========================================================================
+  dur_s    salud(med=4.54) vs otros(med=4.79) Mann-Whitney p=1.1e-33
+  n_chars  salud(med=32.00) vs otros(med=36.00) Mann-Whitney p=1.8e-85
+  cps      salud(med=7.15) vs otros(med=7.44) Mann-Whitney p=2.5e-35
+Clips de salud: 17671 (77.8% del corpus depurado).
+
+==========================================================================
+4.3  PREPARACIÓN PARA EL ENTRENAMIENTO
+==========================================================================
+4.3.1  Selección de variables justificada por los mapas:
+  * Entrada del modelo = AUDIO (Mel/MFCC); salida = TEXTO normalizado. Los
+    metadatos tabulares NO son features: se usan para FILTRAR calidad y para
+    ESTRATIFICAR la evaluación (gender), no para predecir.
+  * Se conservan: path (audio), sentence (objetivo), is_healthcare (foco clínico),
+    gender (estratos de WER), dur_s/cps (filtros de calidad).
+  * Se descartan como predictores: up/down/net_votes (meta de validación del corpus,
+    no del habla), variant/segment (vacías). Decisión apoyada en Spearman+VIF+Cramér.
+
+4.3.2  Normalización de texto + división Train/Val/Test (ANTES de escalar):
+  * Texto: NFC + minúsculas + quitar puntuación no pronunciada, PRESERVANDO la
+    glotalización (p', t', ch', k', q') y los acentos de la fuente (ver
+    normalizar_texto.py del EDA previo).
+  * Partición anti-fuga: como cada frase se graba por muchos hablantes, se parte por
+    FRASE (split_sentence) para que el modelo no memorice el repertorio fijo; el eje
+    por hablante se reserva como prueba de robustez. 80/10/10, SEED=42.
+  AVISO: dataset_limpio_docente.csv está abierto/bloqueado; no se sobrescribió (ciérralo y re-ejecuta para regenerarlo).
+
+4.3.3  Preparación de audio: decodificar MP3 -> WAV 16 kHz mono, normalizar
+  volumen y extraer features Mel/MFCC (consumo del ASR). Data augmentation SOLO
+  en train (nunca en val/test), para no contaminar la evaluación.
+
+Dataset final limpio (filtro tabular): 22727 -> 21653 filas [-1074, 4.7%].
+Escrito: dataset_limpio_docente.csv (21653 filas x 16 columnas).

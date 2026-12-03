@@ -124,6 +124,14 @@
 % integradas al documento como el resto. El macro se conserva por si luego se desea resaltar.
 \newcommand{\obscuatro}[1]{#1}
 \newenvironment{bloqueObsCuatro}{\par}{\par}
+% R4 (4a ronda del asesor): se retira "multimodal" del titulo (se conserva en el marco teorico como
+% descriptor de la arquitectura audio+texto) y se anade la columna de pagina en abreviaturas/glosario.
+% Resaltado en VERDE para el docente; en NEGRO para el jurado.
+\ifdocente
+  \newcommand{\obsrcuatro}[1]{\textcolor{verdeOK}{#1}}
+\else
+  \newcommand{\obsrcuatro}[1]{#1}
+\fi
 
 % ---- APA 7: numero y titulo ENCIMA de tablas y figuras; Nota al pie ----
 \captionsetup{labelsep=newline,labelfont=bf,textfont=it,

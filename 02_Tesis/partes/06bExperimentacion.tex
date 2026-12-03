@@ -16,18 +16,23 @@ de los datos con que se entrena y eval{\'u}a el sistema. El an{\'a}lisis explora
 datos (EDA) precede al modelamiento para que cada decisi{\'o}n se tome sobre evidencia
 num{\'e}rica y no sobre supuestos \parencite{hernandez2018metodologia}.
 
-\subsection{Caracterizaci\'on y preparaci\'on del corpus (EDA)}
+\subsection{El corpus de voz: fuente, variables y calidad}
 \label{sec:eda}
 
 El m{\'o}dulo de reconocimiento de voz (ASR) de esta tesis se construye sobre el
 subconjunto \texttt{validated} de Common Voice 27.0, variedad quechua sure{\~n}o
-(\texttt{qxp}). Al igual que otros corpus de voz en lenguas originarias, es un recurso
-valioso pero escaso y con sesgos de recolecci{\'o}n que deben documentarse antes de usarlo
+(\texttt{qxp}\label{ab:qxp}); el quechua sure{\~n}o agrupa las variantes Chanka (\sig{quy}) y Collao
+(\sig{quz}), por lo que incluye la de Cusco ---objetivo de la traducci{\'o}n---. Al igual que otros
+corpus de voz en lenguas originarias, es un recurso valioso pero escaso y con sesgos de recolecci{\'o}n que deben documentarse antes de usarlo
 \parencite{zevallos2022huqariq}. El punto de partida fueron \textbf{22\,727} clips
-validados; cada clip aporta su audio, su transcripci{\'o}n y metadatos del hablante. Se
-aplic{\'o} un protocolo de an{\'a}lisis exploratorio de cinco pasos ---primer vistazo,
-calidad, anatom{\'i}a num{\'e}rica, correlaciones y variable objetivo--- cuyo detalle
-reproducible (\emph{scripts} y \emph{notebook}) se incluye en los Anexos.
+validados; cada clip aporta su audio, su transcripci{\'o}n y metadatos del hablante. Como
+el corpus es \textbf{multimodal} ---el sistema consume el \emph{audio} y produce
+\emph{texto}---, el an{\'a}lisis no se limita a lo tabular: se emplea \textbf{el mapa de calor
+adecuado para cada tipo de dato} (correlaci{\'o}n de Pearson\,/\,Spearman para lo num{\'e}rico,
+coeficiente de Cram{\'e}r para lo categ{\'o}rico y \textbf{Mel-espectrograma} para el audio),
+y la elecci{\'o}n de cada prueba se justifica con evidencia (normalidad, multicolinealidad).
+Todo el detalle reproducible (\emph{scripts} \texttt{eda\_limpieza.py} y \texttt{eda\_docente.py}
+y el \emph{notebook} comentado) se incluye en los Anexos.
 
 \subsubsection{El dataset y las variables de an\'alisis}
 \label{sec:eda-variables}
@@ -89,6 +94,30 @@ obliga a \textbf{particionar por frase o por hablante} para evitar \emph{fuga de
 es multi-valor; 76 filas repiten \emph{tokens} internos y se corrigen deduplicando. Ning{\'u}n
 clip validado tiene \texttt{net\_votes}\,$\le$\,0.
 
+\subsubsection{Control de calidad ac\'ustico: SNR y silencios}
+\label{sec:eda-acustica}
+
+Un corpus de voz exige un control que no existe en los datos tabulares: la calidad de la
+\emph{se{\~n}al}. Sobre una muestra reproducible de \textbf{2\,000} clips se estim{\'o} la
+relaci{\'o}n se{\~n}al--ruido (SNR) por tramas y la proporci{\'o}n de silencio mediante
+detecci{\'o}n de actividad de voz (Figura~\ref{fig:eda-acustica}). La SNR mediana es de
+\textbf{38\,dB} y ning{\'u}n clip baja de 10\,dB: el subconjunto \texttt{validated} es
+ac{\'u}sticamente limpio. El hallazgo accionable es el \textbf{silencio}: una mediana del
+\textbf{41,8\,\%} por clip ---relleno t{\'i}pico de Common Voice--- que justifica recortar
+los silencios y homologar todos los audios a \textbf{WAV 16\,kHz mono} antes de entrenar.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{eda_acustica.png}
+  \caption{Control de calidad ac\'ustico: SNR estimada, proporci\'on de silencio y nivel de volumen}
+  \label{fig:eda-acustica}
+  \notaAPA{Muestra de 2\,000 clips, semilla \texttt{SEED=42}. Las l{\'i}neas discontinuas
+  marcan los umbrales de 10\,dB (SNR) y 50\,\% (silencio). Elaboraci{\'o}n propia.}
+\end{figure}
+
+\subsection{An\'alisis estad\'istico exploratorio}
+\label{sec:eda-estadistico}
+
 \subsubsection{Anatom\'ia num\'erica y desbalances}
 \label{sec:eda-anatomia}
 
@@ -141,6 +170,27 @@ hallazgos m{\'a}s importantes del diagn{\'o}stico:
   cr{\'i}ticos. Elaboraci{\'o}n propia.}
 \end{figure}
 
+\subsubsection{Normalidad y elecci\'on del coeficiente}
+\label{sec:eda-normalidad}
+
+Antes de medir correlaciones se verific{\'o} la \emph{normalidad} de las variables
+num{\'e}ricas, pues de ella depende qu{\'e} coeficiente es v{\'a}lido. Las pruebas de
+Shapiro--Wilk y de Kolmogorov--Smirnov, junto con los gr{\'a}ficos cuant{\'i}l--cuant{\'i}l
+(Figura~\ref{fig:eda-qq}), arrojan \emph{p}-valores $\ll 0{,}05$ y desviaciones claras en las
+colas: las distribuciones \textbf{no son normales}. En consecuencia, el mapa de calor
+\textbf{principal es el de Spearman} ---basado en rangos y robusto a valores at{\'i}picos---,
+y Pearson se reporta solo como complemento.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{eda_qqplots.png}
+  \caption{Gr\'aficos cuant\'il--cuant\'il frente a la distribuci\'on normal}
+  \label{fig:eda-qq}
+  \notaAPA{Cada t{\'i}tulo muestra los \emph{p}-valores de Shapiro--Wilk y de
+  Kolmogorov--Smirnov. La desviaci{\'o}n en las colas confirma la no-normalidad.
+  Elaboraci{\'o}n propia.}
+\end{figure}
+
 \subsubsection{Correlaciones: Pearson y Spearman}
 \label{sec:eda-correlaciones}
 
@@ -172,6 +222,80 @@ y es robusto a valores at{\'i}picos y a la no-normalidad. Coinciden en relacione
   Elaboraci{\'o}n propia.}
 \end{figure}
 
+\subsubsection{Multicolinealidad: factor de inflaci\'on de la varianza}
+\label{sec:eda-vif}
+
+Para descartar redundancia entre las variables num{\'e}ricas se calcul{\'o} el factor de
+inflaci{\'o}n de la varianza, $\mathrm{VIF}_j = 1/(1-R_j^2)$ (Figura~\ref{fig:eda-vif}). Los
+valores altos se concentran en \texttt{n\_chars}, \texttt{dur\_s} y \texttt{cps}, lo cual es
+\textbf{esperado y no problem{\'a}tico}: las tres miden la misma «longitud» del enunciado
+(\texttt{cps}\,$=$\,\texttt{n\_chars}/\texttt{dur\_s}). Como el reconocedor consume el
+\emph{audio} y no estas variables como predictores, el VIF se reporta por rigor
+metodol{\'o}gico y advierte que no deben introducirse juntas en ning{\'u}n modelo tabular
+auxiliar.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.74\linewidth]{eda_vif.png}
+  \caption{Factor de inflaci\'on de la varianza por variable}
+  \label{fig:eda-vif}
+  \notaAPA{Umbral de alerta en \texttt{VIF}$=$5. Elaboraci{\'o}n propia.}
+\end{figure}
+
+\subsubsection{Asociaci\'on entre variables categ\'oricas: coeficiente de Cram\'er}
+\label{sec:eda-cramer}
+
+El coeficiente de correlaci{\'o}n no aplica a variables categ{\'o}ricas; su mapa de calor es el
+de \textbf{Cram{\'e}r}, que mide la fuerza de asociaci{\'o}n de 0 a 1 a partir de la prueba
+$\chi^2$ (Figura~\ref{fig:eda-cramer}). Entre los metadatos demogr{\'a}ficos hay asociaci{\'o}n
+moderada (edad\,$\sim$\,acento $=0{,}51$; g{\'e}nero\,$\sim$\,acento $=0{,}43$). El resultado
+m{\'a}s relevante para la tesis es que el dominio de salud (\texttt{is\_healthcare}) es
+\textbf{independiente} de la demograf{\'i}a ($V\approx0$): el subconjunto cl{\'i}nico no est{\'a}
+sesgado por g{\'e}nero, edad ni acento. Aun as{\'i}, el desbalance severo de g{\'e}nero obliga a
+informar la tasa de error \textbf{estratificada por g{\'e}nero}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.52\linewidth]{eda_cramers.png}
+  \caption{Coeficiente de Cram\'er entre las variables categ\'oricas}
+  \label{fig:eda-cramer}
+  \notaAPA{Escala 0--1 (sin signo). Interpretaci{\'o}n: $<$0,10 nula; 0,10--0,30 d{\'e}bil;
+  0,30--0,50 moderada; $>$0,50 fuerte. Elaboraci{\'o}n propia.}
+\end{figure}
+
+\subsection{An\'alisis ac\'ustico y variable objetivo}
+\label{sec:eda-acustico-obj}
+
+\subsubsection{Mapa de calor del audio: el Mel-espectrograma}
+\label{sec:eda-mel}
+
+El mapa de calor propio de un dataset de voz es el \textbf{Mel-espectrograma}: representa la
+\textbf{energ{\'i}a ac{\'u}stica} en el plano frecuencia\,$\times$\,tiempo. La
+Figura~\ref{fig:eda-mel} muestra tres clips del dominio de salud y la
+Figura~\ref{fig:eda-onda} descompone uno en su forma de onda y su espectrograma. Se distingue
+con nitidez la \textbf{estructura formántica} de la voz ---las bandas horizontales de energ{\'i}a
+hasta $\sim$4\,kHz--- y, en los extremos, el silencio detectado en la Secci{\'o}n~\ref{sec:eda-acustica}.
+Esta es, precisamente, la representaci{\'o}n que consume el ASR: de ella se derivan los
+coeficientes \textbf{Mel\,/\,MFCC} usados como entrada del modelo.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{eda_mel.png}
+  \caption{Mel-espectrograma de tres clips del dominio de salud}
+  \label{fig:eda-mel}
+  \notaAPA{Color intenso $=$ mayor energ{\'i}a en esa banda de frecuencia y tiempo.
+  Elaboraci{\'o}n propia.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{eda_onda.png}
+  \caption{Forma de onda y espectrograma lineal de un clip representativo}
+  \label{fig:eda-onda}
+  \notaAPA{Arriba: forma de onda (amplitud en el tiempo). Abajo: espectrograma de
+  frecuencia corta (STFT). Elaboraci{\'o}n propia.}
+\end{figure}
+
 \subsubsection{Variable objetivo: dominio de salud}
 \label{sec:eda-salud}
 
@@ -190,6 +314,9 @@ representado y es homog{\'e}neo con el resto, sin sesgos de forma que dificulten
   \label{fig:eda-obj}
   \notaAPA{Elaboraci{\'o}n propia.}
 \end{figure}
+
+\subsection{Preparaci\'on del corpus para el entrenamiento}
+\label{sec:eda-preparacion}
 
 \subsubsection{Dataset limpio resultante}
 \label{sec:eda-limpieza}
@@ -271,16 +398,19 @@ adopta la \textbf{partici{\'o}n disjunta por frase} como principal, y se conserv
 disjunta por hablante como evaluaci{\'o}n complementaria de robustez ante voces no vistas;
 el solapamiento de hablantes se declara como limitaci{\'o}n.
 
-\subsubsection{S\'intesis, rigor e implicaciones}
+\subsection{S\'intesis del EDA e implicaciones}
 \label{sec:eda-sintesis}
 
 El EDA entrega un corpus de 21\,653 clips depurados, con texto normalizado y dos
 particiones verificadas sin fuga en su eje respectivo. El estudio se apoya en cuatro
 dimensiones de rigor: \emph{metodol{\'o}gica} (orden estricto del protocolo; cada decisi{\'o}n
-sobre evidencia num{\'e}rica), \emph{te{\'o}rica} (Pearson y Spearman complementarios, regla
-IQR de Tukey, contrastes de Mann--Whitney), \emph{interpretativa} (cada figura con su lectura,
-distinguiendo hallazgos reales de asociaciones triviales) y \emph{replicabilidad} (semilla
-fija, versiones registradas, resultados deterministas).
+sobre evidencia num{\'e}rica), \emph{te{\'o}rica} (el mapa de calor adecuado a cada tipo de
+dato ---Pearson\,/\,Spearman, Cram{\'e}r y Mel-espectrograma---, con la elecci{\'o}n del
+coeficiente justificada por pruebas de normalidad, descartada la multicolinealidad con el VIF,
+la regla IQR de Tukey para los at{\'i}picos y contrastes de Mann--Whitney por objetivo),
+\emph{interpretativa} (cada figura con su lectura, distinguiendo hallazgos reales de
+asociaciones triviales) y \emph{replicabilidad} (semilla fija, versiones registradas,
+resultados deterministas).
 
 De este an{\'a}lisis se derivan tres decisiones que gobiernan el resto del cap{\'i}tulo:
 (i) evaluar con la partici{\'o}n disjunta por frase y reportar tambi{\'e}n la disjunta por
@@ -288,11 +418,98 @@ hablante; (ii) informar la tasa de error \emph{estratificada por g{\'e}nero} par
 sesgo del desbalance 16\,079\,/\,308; y (iii) usar este corpus depurado ---no el crudo---
 como base del factor «calidad del corpus» del experimento de ablaci{\'o}n descrito en la
 metodolog{\'i}a (Tabla~\ref{tab:ablacion}). Todo el proceso es reproducible mediante los
-\emph{scripts} \texttt{eda\_limpieza.py} y \texttt{particionar\_dataset.py} de los Anexos.
+\emph{scripts} \texttt{eda\_limpieza.py}, \texttt{eda\_docente.py} y
+\texttt{particionar\_dataset.py}, y el \emph{notebook} comentado de los Anexos.
 
-% ------------------------------------------------------------
-% Las secciones 4.2 (resultados ASR), 4.3 (resultados MT quy->quz),
-% 4.4 (resultados TTS) y 4.5 (an{\'a}lisis de error) se completar{\'a}n al ejecutar
-% los experimentos. El experimento de ablaci{\'o}n de calidad de corpus ya est{\'a}
-% formalizado en el Cap{\'i}tulo III (Tabla~\ref{tab:ablacion}).
-% ------------------------------------------------------------
+\subsection{Demostrador funcional del sistema en cascada}
+\label{sec:demostrador}
+
+Con el corpus ya caracterizado y particionado, se implement{\'o} un \emph{demostrador
+funcional} del sistema completo descrito en el Cap{\'i}tulo~III, que encadena sus tres
+componentes ---reconocimiento de voz (ASR), traducci{\'o}n autom{\'a}tica (MT) y
+s{\'i}ntesis de voz (TTS)--- en una {\'u}nica ejecuci{\'o}n reproducible. En esta etapa el
+objetivo no es a{\'u}n medir la calidad final del sistema, sino \textbf{evidenciar que la
+cadena opera de extremo a extremo}: de voz en quechua a voz en espa{\~n}ol, de forma
+\textbf{{\'i}ntegramente local} ---sin env{\'i}o de datos a la nube, requisito {\'e}tico en
+el dominio cl{\'i}nico--- y sobre CPU, al alcance de un equipo modesto.
+
+\subsubsection{Componentes y modelos base multiling{\"u}es}
+\label{sec:demostrador-modelos}
+
+Cada componente se instancia a partir de un modelo preentrenado de acceso abierto que
+\textbf{ya incorpora el quechua sure{\~n}o}, lo que habilita una l{\'i}nea base sin
+entrenamiento previo (Tabla~\ref{tab:demostrador-modelos}). El ASR emplea el modelo
+multiling{\"u}e MMS \parencite{pratap2024mms} con su adaptador de idioma \sig{quz}
+(Cusco-Collao, el dialecto objetivo); la traducci{\'o}n emplea NLLB-200
+\parencite{costajussa2022nllb}, que incorpora el quechua de Ayacucho (\sig{quy}); y la
+s{\'i}ntesis emplea MMS-TTS \parencite{pratap2024mms}, que dispone de voz \sig{quz}. Esta
+elecci{\'o}n sustituye al modelo de base tipo Whisper mencionado en la
+Secci{\'o}n~\ref{sec:eda-particion}, pues ---a diferencia de aquel--- estos modelos
+reconocen la fonolog{\'i}a quechua de forma nativa.
+
+\begin{table}[H]
+  \centering
+  \caption{Componentes del demostrador en cascada y sus modelos base}
+  \label{tab:demostrador-modelos}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l l l X@{}}
+    \toprule
+    Componente & Modelo base (Meta) & Quechua & Funci{\'o}n \\
+    \midrule
+    ASR & \texttt{mms-1b-all} & \sig{quz} & voz quechua $\rightarrow$ texto \\
+    MT  & \texttt{nllb-200-distilled-600M} & \sig{quy} & texto quechua $\leftrightarrow$ espa{\~n}ol \\
+    TTS & \texttt{mms-tts-quz} / \texttt{-spa} & \sig{quz} & texto $\rightarrow$ voz \\
+    \bottomrule
+  \end{tabularx}
+  \notaAPA{Los tres modelos son multiling{\"u}es, de acceso abierto y se ejecutan en local.
+  Elaboraci{\'o}n propia a partir de \textcite{pratap2024mms} y \textcite{costajussa2022nllb}.}
+\end{table}
+
+\subsubsection{Ejecuci{\'o}n de extremo a extremo}
+\label{sec:demostrador-e2e}
+
+La Tabla~\ref{tab:demostrador-traza} traza una ejecuci{\'o}n real en el sentido
+paciente\,$\rightarrow$\,m{\'e}dico: un audio del corpus se transcribe, se traduce al
+espa{\~n}ol y se vuelve a sintetizar como voz. La cadena produce una salida inteligible, y
+la ejecuci{\'o}n completa ---carga de los tres modelos, inferencia y s{\'i}ntesis---
+transcurre en CPU, lo que confirma su \textbf{reproducibilidad en equipo modesto}.
+
+\begin{table}[H]
+  \centering
+  \caption{Traza de una ejecuci{\'o}n de la cascada (sentido paciente $\rightarrow$ m{\'e}dico)}
+  \label{tab:demostrador-traza}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    Etapa & Contenido \\
+    \midrule
+    Entrada (voz \sig{quz}) & \emph{audio} de 6,9\,s del corpus \\
+    ASR (texto quechua) & \texttt{pikunawanmi qayna p'unchay chaqraykichispi llank'arqanchis} \\
+    MT (espa{\~n}ol) & con quienes trabajamos en el d{\'i}a en que los llamamos \\
+    TTS (voz espa{\~n}ola) & \emph{audio} sintetizado de 3,8\,s \\
+    \bottomrule
+  \end{tabularx}
+  \notaAPA{Ejecuci{\'o}n local en CPU. El ASR preserva la glotalizaci{\'o}n fon{\'e}mica
+  (\emph{p', q'}). Elaboraci{\'o}n propia.}
+\end{table}
+
+\subsubsection{Brechas observadas y su tratamiento}
+\label{sec:demostrador-brechas}
+
+El demostrador tambi{\'e}n expone, con transparencia, las limitaciones que la tesis debe
+resolver. Primero, al ser una \emph{cascada}, los errores del ASR \textbf{se propagan} a
+las etapas siguientes: una transcripci{\'o}n imperfecta degrada la traducci{\'o}n. Segundo,
+el componente de traducci{\'o}n dispone del quechua de Ayacucho (\sig{quy}) y no del de
+Cusco (\sig{quz}), hermanos cercanos del quechua sure{\~n}o pero no id{\'e}nticos. Tercero,
+NLLB produce un espa{\~n}ol de registro \textbf{peninsular} (p.\,ej.\ el cl{\'i}tico
+\emph{os}); para la demostraci{\'o}n se aplic{\'o} una normalizaci{\'o}n heur{\'i}stica al
+espa{\~n}ol del Per{\'u} (\emph{os}\,$\rightarrow$\,\emph{los}) previa a la s{\'i}ntesis,
+como soluci{\'o}n provisional.
+
+Estas tres brechas ---propagaci{\'o}n de error, dialecto y registro--- justifican el
+\textbf{ajuste fino} (\emph{fine-tuning}) de cada componente sobre datos del dominio, que
+constituye el n{\'u}cleo del aporte de la tesis: el ASR y la s{\'i}ntesis se afinan sobre el
+mismo corpus \sig{quz} ya depurado, y la traducci{\'o}n sobre un corpus paralelo
+espa{\~n}ol--quechua cl{\'i}nico, conforme al experimento de ablaci{\'o}n de calidad de
+corpus formalizado en el Cap{\'i}tulo~III (Tabla~\ref{tab:ablacion}). Todo el demostrador es
+reproducible mediante los \emph{scripts} del repositorio.

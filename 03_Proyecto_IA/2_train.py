@@ -17,6 +17,7 @@ Variables de entorno opcionales (para ajustar sin tocar el codigo):
     MAX_STEPS           nº maximo de pasos de entrenamiento       (def. 100)
     BATCH_SIZE          tamano de lote por dispositivo            (def. 4)
     VRAM_FRACTION       fraccion de VRAM a usar como tope         (def. 0.30 ~ 5 GB)
+    OUTPUT_DIR          carpeta de salida relativa                (def. outputs)
 """
 
 import json
@@ -30,7 +31,9 @@ import torch
 # ----------------------------------------------------------------------------
 PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
-OUTPUT_DIR = PROJECT_DIR / "outputs"
+# Carpeta de salida configurable (por defecto ./outputs). Permite entrenar a una
+# carpeta aparte (p. ej. OUTPUT_DIR=outputs_demo) sin pisar el modelo final.
+OUTPUT_DIR = PROJECT_DIR / os.environ.get("OUTPUT_DIR", "outputs")
 
 MODEL_NAME = "openai/whisper-tiny"
 # Whisper NO incluye el quechua entre sus idiomas nativos. Usamos el token de

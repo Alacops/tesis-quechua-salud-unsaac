@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline en cascada — voz quechua ↔ español (tesis)</title>
+<style>
+  :root{
+    --navy:#08131f; --navy2:#0b2137; --panel:#102a43; --panel2:#15344f;
+    --line:rgba(138,196,230,.16);
+    --ink:#EAF3FB; --ink2:#AFC6DC; --ink3:#7E99b2;
+    /* rampa estándar del proyecto: azul -> turquesa -> verde */
+    --proc:#4D97D6; --met:#27C3B0; --cont:#51C98A;
+    --sky:#8AC4E6; --cafe:#E0A867; --rojo:#F07A7A; --lime:#9BDD6B;
+    --ff:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--ff); color:var(--ink); overflow:hidden;
+    background:
+      radial-gradient(1200px 700px at 12% -10%, #16395a 0%, transparent 55%),
+      radial-gradient(1000px 800px at 112% 118%, #0d3b39 0%, transparent 55%),
+      linear-gradient(160deg,#08131f,#0b2137 60%,#08131f);
+    display:grid; place-items:center;
+  }
+  /* escenario 16:9 */
+  #stage{
+    position:relative; width:min(96vw,calc(96vh*16/9)); aspect-ratio:16/9;
+    border:1px solid var(--line); border-radius:16px; overflow:hidden;
+    background:linear-gradient(160deg,#0b1d30,#0a1727);
+    box-shadow:0 30px 80px rgba(0,0,0,.5);
+  }
+  .slide{
+    position:absolute; inset:0; padding:4.2cqw 5cqw;
+    display:none; flex-direction:column;
+    container-type:size;
+    opacity:0; transition:opacity .35s ease;
+  }
+  #stage{container-type:inline-size}
+  .slide.active{display:flex; opacity:1}
+  /* usamos cqw del stage para escalado tipográfico uniforme */
+  .slide{font-size:1.9cqw}
+  h1{font-size:4.3cqw; line-height:1.08; font-weight:800; letter-spacing:-.01em}
+  h2{font-size:3.1cqw; line-height:1.12; font-weight:800; margin-bottom:.4em}
+  .kicker{
+    font-size:1.35cqw; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--ink3); font-weight:700; margin-bottom:1.1em;
+    display:flex; align-items:center; gap:.8em;
+  }
+  .kicker b{color:var(--met)}
+  .proc{color:var(--proc)} .met{color:var(--met)} .cont{color:var(--cont)}
+  .sky{color:var(--sky)} .cafe{color:var(--cafe)} .rojo{color:var(--rojo)}
+  .muted{color:var(--ink2)}
+  .dim{color:var(--ink3)}
+  b,strong{font-weight:700}
+  code{font-family:var(--mono); background:rgba(138,196,230,.12);
+    padding:.08em .4em; border-radius:.3em; font-size:.92em; color:var(--sky);
+    white-space:nowrap}
+  .spacer{flex:1}
+
+  /* chips de la rampa */
+  .ramp{display:flex; gap:.6cqw; margin-top:1.4em}
+  .chip{padding:.5em 1em; border-radius:999px; font-size:1.3cqw; font-weight:700;
+    color:#06141f; display:flex; align-items:center; gap:.5em}
+  .chip.p{background:var(--proc)} .chip.m{background:var(--met)} .chip.c{background:var(--cont)}
+
+  ul{list-style:none; display:flex; flex-direction:column; gap:.75em}
+  li{display:flex; gap:.7em; line-height:1.34; align-items:baseline}
+  li::before{content:"";flex:0 0 auto; width:.65cqw; height:.65cqw; border-radius:50%;
+    background:var(--met); margin-top:.55em}
+  li.p::before{background:var(--proc)} li.c::before{background:var(--cont)}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:3cqw; flex:1; align-items:center}
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:1.6cqw}
+
+  .card{background:linear-gradient(160deg,rgba(21,52,79,.7),rgba(16,42,67,.5));
+    border:1px solid var(--line); border-radius:14px; padding:2cqw 2.1cqw}
+  .card .t{font-size:1.25cqw; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--ink3); font-weight:700; margin-bottom:.5em}
+
+  /* tarjetas de métrica */
+  .stat{display:flex; flex-direction:column; gap:.2em}
+  .stat .n{font-size:3.4cqw; font-weight:800; line-height:1}
+  .stat .l{font-size:1.25cqw; color:var(--ink2); line-height:1.25}
+
+  /* pipeline */
+  .pipe{display:flex; align-items:stretch; gap:1.1cqw; margin-top:.4em}
+  .pnode{flex:1; background:linear-gradient(160deg,rgba(21,52,79,.8),rgba(16,42,67,.6));
+    border:1px solid var(--line); border-radius:14px; padding:1.5cqw 1.3cqw;
+    display:flex; flex-direction:column; gap:.4em; position:relative}
+  .pnode .tag{font-size:1.15cqw; font-weight:800; letter-spacing:.08em; text-transform:uppercase}
+  .pnode .d{font-size:1.25cqw; color:var(--ink2); line-height:1.3}
+  .pnode.active-node{box-shadow:0 0 0 2px var(--met) inset}
+  .arrow{align-self:center; color:var(--ink3); font-size:2.2cqw; font-weight:300}
+
+  /* bloque REF/PRED tipo terminal */
+  .term{background:#061019; border:1px solid var(--line); border-radius:12px;
+    padding:1.6cqw 1.9cqw; font-family:var(--mono); font-size:1.4cqw; line-height:1.6;
+    box-shadow:inset 0 0 40px rgba(0,0,0,.4)}
+  .term .ln{display:flex; gap:1em}
+  .term .k{color:var(--ink3); flex:0 0 7.5em}
+  .term .ref{color:var(--sky)}
+  .term .pred{color:var(--lime)}
+  .term .wer{color:var(--cafe)}
+  .term .q{color:var(--ink)}
+
+  /* ventana de terminal (evidencia) */
+  .winbar{display:flex; align-items:center; gap:.7cqw; background:#0a1824;
+    border:1px solid var(--line); border-bottom:none; border-radius:12px 12px 0 0;
+    padding:.8cqw 1.2cqw}
+  .wd{width:1.1cqw; height:1.1cqw; border-radius:50%}
+  .wd.r{background:#F07A7A} .wd.y{background:#E0A867} .wd.g{background:#51C98A}
+  .wttl{margin-left:.6cqw; font-family:var(--mono); font-size:1.15cqw; color:var(--ink3)}
+  .screen{background:#061019; border:1px solid var(--line); border-top:none;
+    border-radius:0 0 12px 12px; padding:1.2cqw 1.8cqw; flex:1; overflow:hidden;
+    font-family:var(--mono); font-size:.96cqw; line-height:1.3; color:var(--ink2);
+    white-space:pre-wrap; box-shadow:inset 0 0 40px rgba(0,0,0,.4)}
+  .screen .ref{color:var(--sky)} .screen .pred{color:var(--lime)}
+
+  .foot{position:absolute; left:5cqw; right:5cqw; bottom:2.4cqw;
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:1.1cqw; color:var(--ink3); border-top:1px solid var(--line); padding-top:1cqw}
+  .foot .tag{color:var(--met); font-weight:700}
+
+  .big-note{font-size:2.3cqw; line-height:1.3; font-weight:600}
+
+  /* controles */
+  #hud{position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:14px; z-index:20;
+    background:rgba(8,19,31,.7); border:1px solid var(--line);
+    padding:8px 14px; border-radius:999px; backdrop-filter:blur(6px)}
+  #hud button{background:none; border:none; color:var(--ink2); cursor:pointer;
+    font-size:18px; width:30px; height:30px; border-radius:50%; transition:.2s}
+  #hud button:hover{background:rgba(138,196,230,.15); color:var(--ink)}
+  #dots{display:flex; gap:7px}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--ink3); opacity:.5;
+    cursor:pointer; transition:.2s}
+  .dot.on{background:var(--met); opacity:1; transform:scale(1.25)}
+  #count{font-size:12px; color:var(--ink3); min-width:3.2em; text-align:center}
+  #prog{position:fixed; top:0; left:0; height:3px; background:var(--met); z-index:20;
+    transition:width .3s ease}
+  .hint{position:fixed; bottom:16px; right:18px; font-size:11px; color:var(--ink3); z-index:20}
+
+  @media print{
+    body{overflow:visible; display:block; background:#07121d}
+    #hud,#prog,.hint{display:none}
+    #stage{width:100%; aspect-ratio:auto; border:none; box-shadow:none}
+    .slide{position:relative; display:flex!important; opacity:1!important;
+      page-break-after:always; height:100vh}
+  }
+</style>
+</head>
+<body>
+
+<div id="prog"></div>
+<div id="stage">
+
+  <!-- 1 · PORTADA -->
+  <section class="slide active">
+    <div class="kicker"><b>SIMULACIÓN · CAPÍTULO IV</b> · Seminario de Investigación II · UNSAAC</div>
+    <div class="spacer"></div>
+    <h1>Traducción bidireccional de voz <span class="proc">quechua</span>–<span class="cont">español</span><br>
+      para la <span class="met">atención médica</span> en Cusco</h1>
+    <p class="muted" style="font-size:2cqw; margin-top:1em; max-width:49em">
+      Demostrador funcional del <b>pipeline en cascada</b> ASR → Traducción → Voz,
+      con modelos multilingües de Meta y <b>quechua nativo</b> — corre <b>100 % local</b>.</p>
+    <div class="ramp">
+      <span class="chip p">1 · ASR (voz → texto)</span>
+      <span class="chip m">2 · Traducción</span>
+      <span class="chip c">3 · Voz (texto → voz)</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="foot">
+      <span>Br. Alain Armando Condori Contreras · Cód. 021501</span>
+      <span class="tag">Asesor: Mtro. Ing. Raúl Huillca Huallparimachi</span>
+    </div>
+  </section>
+
+  <!-- 2 · CONTEXTO -->
+  <section class="slide">
+    <div class="kicker">0:00–0:40 · <b>Contexto</b></div>
+    <h2>El problema: la barrera idiomática en la consulta</h2>
+    <div class="grid2">
+      <div>
+        <ul style="font-size:2cqw">
+          <li class="p">En Cusco, <b>&gt;55 %</b> tiene el quechua como lengua materna; a menudo paciente y médico <b>no comparten idioma</b>.</li>
+          <li class="c">Mi tesis: un sistema que <b>traduce la voz en ambos sentidos</b> — el paciente habla quechua, el médico escucha español, y viceversa.</li>
+          <li>Hoy demuestro el <b>sistema completo funcionando</b>, de voz a voz.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="t">La arquitectura: 3 piezas en cascada</div>
+        <ul style="font-size:1.6cqw; gap:.8em">
+          <li class="p"><b>ASR</b> — reconoce la voz quechua → texto</li>
+          <li class="met-dot"><b>Traducción</b> — texto quechua ↔ español</li>
+          <li class="c"><b>Voz (TTS)</b> — texto → voz</li>
+        </ul>
+        <p class="dim" style="margin-top:1.2em; font-size:1.4cqw; line-height:1.4">
+          Tres modelos de Meta con <b>quechua nativo</b>, encadenados, corriendo
+          <b>100 % local</b> (sin nube — clave en salud).</p>
+      </div>
+    </div>
+    <div class="foot"><span>Sistema en cascada: cada pieza es un modelo entrenable por separado</span><span class="tag">voz → texto → traducción → voz</span></div>
+  </section>
+
+  <!-- 3 · LA ARQUITECTURA -->
+  <section class="slide">
+    <div class="kicker">La arquitectura · <b>pipeline en cascada</b></div>
+    <h2>De voz quechua a voz española, en tres pasos</h2>
+    <div class="pipe" style="margin:1em 0 1.6em">
+      <div class="pnode"><span class="tag proc">1 · ASR</span><span class="d">voz quechua → texto quechua<br><b>MMS</b> · adaptador <code>quz</code></span></div>
+      <span class="arrow">→</span>
+      <div class="pnode"><span class="tag met">2 · Traducción</span><span class="d">texto quechua ↔ español<br><b>NLLB-200</b> · quechua nativo</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode"><span class="tag cont">3 · Voz</span><span class="d">texto → voz<br><b>MMS-TTS</b> · <code>quz</code> / <code>spa</code></span></div>
+    </div>
+    <div class="grid3" style="gap:1.6cqw">
+      <div class="card stat"><span class="n proc">3</span><span class="l">modelos multilingües de Meta, todos con quechua nativo</span></div>
+      <div class="card stat"><span class="n met">100 %</span><span class="l">local en CPU — los datos del paciente no salen de la máquina</span></div>
+      <div class="card stat"><span class="n cont">0</span><span class="l">entrenamiento hoy: se demuestra la base nativa funcionando</span></div>
+    </div>
+    <div class="foot"><span>Cada pieza se afina luego por separado en GPU (ver roadmap)</span><span class="tag">demostrador funcional</span></div>
+  </section>
+
+  <!-- 4 · PASO 1 · ASR (CAPTURA REAL) -->
+  <section class="slide">
+    <div class="kicker">Paso 1 · <b class="proc">ASR</b> · reconocimiento de voz · <span class="cont">salida real (WSL, CPU)</span></div>
+    <h2>La voz quechua se vuelve texto</h2>
+    <div class="pipe" style="margin:.2em 0 1em">
+      <div class="pnode active-node"><span class="tag proc">1 · ASR</span><span class="d">voz quechua → texto (MMS, <code>quz</code>)</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode"><span class="tag met">2 · Traducción</span><span class="d">texto ↔ texto (NLLB)</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode"><span class="tag cont">3 · Voz</span><span class="d">texto → voz (MMS-TTS)</span></div>
+    </div>
+    <div class="winbar">
+      <span class="wd r"></span><span class="wd y"></span><span class="wd g"></span>
+      <span class="wttl">demo_pipeline_mms.py — MMS, adaptador quz nativo (sin entrenar)</span>
+    </div>
+    <pre class="screen" style="font-size:1.04cqw; line-height:1.4; flex:0 0 auto; border-radius:0 0 12px 12px">  Adaptador de quechua activo: <b class="cont">'quz'</b>  (Cusco-Collao, el dialecto de la tesis)
+  Audio 1 (6.9s)
+    REF  (humano) : <span class="ref">Pikunawanmi qayna p'unchay chakraykichispi llamk'arqanchis?</span>
+    PRED (MMS)    : <span class="pred">pikunawanmi qayna p'unchay <span class="rojo">chaqray</span>kichispi <span class="rojo">llank'</span>arqanchis</span>   WER <b class="cafe">40 %</b>
+  Audio 3 (5.3s)
+    REF  (humano) : <span class="ref">Allin kawsaypaq kusikuy ancha allinmi.</span>
+    PRED (MMS)    : <span class="pred">allin kawsaypaq kusikuy <span class="rojo">anchha</span> allinmi</span>   WER <b class="cafe">20 %</b></pre>
+    <ul style="font-size:1.4cqw; margin-top:1em">
+      <li class="c">MMS trae un adaptador de quechua <b>entrenado por Meta</b> (<code>quz</code>, Cusco): transcribe <b>sin entrenar nada</b>.</li>
+      <li class="p">Los errores son <b>variantes casi homófonas</b> (<code>chakray→chaqray</code>, <code>llamk'→llank'</code>): reconoce la fonología.</li>
+    </ul>
+    <div class="foot"><span><code>facebook/mms-1b-all</code> · WER sobre texto normalizado · 100 % local</span><span class="tag">voz quechua → texto</span></div>
+  </section>
+
+  <!-- 5 · PASO 2 · TRADUCCIÓN (CAPTURA REAL) -->
+  <section class="slide">
+    <div class="kicker">Paso 2 · <b class="met">Traducción (NLLB)</b> · <span class="cont">salida real (WSL, CPU)</span></div>
+    <h2>El texto se traduce <span class="cont">español ↔ quechua</span></h2>
+    <div class="pipe" style="margin:.2em 0 1em">
+      <div class="pnode"><span class="tag proc">1 · ASR</span><span class="d">voz quechua → texto (MMS)</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode active-node"><span class="tag met">2 · Traducción</span><span class="d">texto español ↔ quechua (NLLB)</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode"><span class="tag cont">3 · Voz</span><span class="d">texto → voz (MMS-TTS)</span></div>
+    </div>
+    <div class="winbar">
+      <span class="wd r"></span><span class="wd y"></span><span class="wd g"></span>
+      <span class="wttl">demo_pipeline_mt.py — NLLB-200, quechua quy nativo (bidireccional)</span>
+    </div>
+    <pre class="screen" style="font-size:1.04cqw; line-height:1.4; flex:0 0 auto; border-radius:0 0 12px 12px">  &gt;&gt; PACIENTE (quechua) → el sistema lo pasa a ESPAÑOL para el médico:
+    QUE : <span class="ref">Allin kawsaypaq kusikuy ancha allinmi.</span>
+    ES  : <span class="pred">La alegría es una buena parte de la vida.</span>   <span class="cont">✓ acierto</span>
+    QUE : <span class="ref">Mañakuskayqi asnuta apapuy</span>
+    ES  : <span class="pred">Consigue la pena</span>   <span class="rojo">✗ pierde «asnu» (burro)</span>
+
+  &gt;&gt; MÉDICO (español) → el sistema lo pasa a QUECHUA para el paciente:
+    ES  : <span class="ref">¿Dónde le duele?</span>            QUE : <span class="pred">¿Maypin sasachakun?</span>
+    ES  : <span class="ref">¿Qué lo trae a la consulta?</span> QUE : <span class="pred">¿Imamantataq qhawariykiman pushan?</span></pre>
+    <ul style="font-size:1.4cqw; margin-top:1em">
+      <li class="met-dot">NLLB trae <b>quechua sureño nativo</b> (<code>quy</code>, Ayacucho): traduce en ambos sentidos <b>sin entrenar</b>.</li>
+      <li class="p">Los fallos (dialecto <code>quy</code> ≠ <code>quz</code>, léxico clínico) justifican el <b>afinado en GPU</b> con corpus paralelo (<code>3_train_mt.py</code>).</li>
+    </ul>
+    <div class="foot"><span><code>facebook/nllb-200-distilled-600M</code> · 100 % local</span><span class="tag">traducción bidireccional</span></div>
+  </section>
+
+  <!-- 6 · PASO 3 · VOZ / TTS (CAPTURA REAL) -->
+  <section class="slide">
+    <div class="kicker">Paso 3 · <b class="cont">Voz (MMS-TTS)</b> · <span class="cont">salida real (WSL, CPU)</span></div>
+    <h2>El texto vuelve a ser <span class="cont">voz</span></h2>
+    <div class="pipe" style="margin:.2em 0 1em">
+      <div class="pnode"><span class="tag proc">1 · ASR</span><span class="d">voz → texto (MMS)</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode"><span class="tag met">2 · Traducción</span><span class="d">texto ↔ texto (NLLB)</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode active-node"><span class="tag cont">3 · Voz</span><span class="d">texto → voz (MMS-TTS)</span></div>
+    </div>
+    <div class="winbar">
+      <span class="wd r"></span><span class="wd y"></span><span class="wd g"></span>
+      <span class="wttl">demo_pipeline_tts.py — MMS-TTS, voz quz (Cusco) nativa</span>
+    </div>
+    <pre class="screen" style="font-size:1.04cqw; line-height:1.45; flex:0 0 auto; border-radius:0 0 12px 12px">  MMS-TTS (facebook/mms-tts-<b class="cont">quz</b>) — voz Cusco-Collao, el dialecto de la tesis
+    Frase 1 : <span class="ref">Pikunawanmi qayna p'unchay chakraykichispi llamk'arqanchis?</span>
+       → <span class="pred">outputs_tts/tts_01.wav</span>   (4.13 s · 16 kHz · voz quechua) <span class="cafe">♪</span>
+    Frase 2 : <span class="ref">Mañakuskayqi asnuta apapuy</span>
+       → <span class="pred">outputs_tts/tts_02.wav</span>   (2.27 s · 16 kHz · voz quechua) <span class="cafe">♪</span></pre>
+    <ul style="font-size:1.4cqw; margin-top:1em">
+      <li class="c">MMS-TTS <b>sí trae <code>quz</code></b> (Cusco), el dialecto exacto de la tesis — lo clave es <b>auditivo</b>: se reproduce el <code>.wav</code> en vivo.</li>
+      <li class="p">Se afina con el <b>mismo dataset del ASR</b> (texto + audio), sin corpus nuevo (<code>4_train_tts.py</code>).</li>
+    </ul>
+    <div class="foot"><span><code>facebook/mms-tts-quz</code> · 100 % local</span><span class="tag">texto → voz</span></div>
+  </section>
+
+  <!-- 7 · LA CASCADA END-TO-END (CAPTURA REAL) — LA ESTRELLA -->
+  <section class="slide">
+    <div class="kicker">La cascada · <b class="met">end-to-end</b> · <span class="cont">audio quechua → audio español (salida real)</span></div>
+    <h2>El sistema completo: <span class="cont">de voz a voz</span></h2>
+    <div class="pipe" style="margin:.2em 0 1em">
+      <div class="pnode active-node"><span class="tag proc">1 · ASR</span><span class="d">voz quechua → texto</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode active-node"><span class="tag met">2 · Traducción</span><span class="d">quechua → español</span></div>
+      <span class="arrow">→</span>
+      <div class="pnode active-node"><span class="tag cont">3 · Voz</span><span class="d">texto → voz española</span></div>
+    </div>
+    <div class="winbar">
+      <span class="wd r"></span><span class="wd y"></span><span class="wd g"></span>
+      <span class="wttl">demo_cascada.py --reproducir — ASR → MT → TTS, 100 % local</span>
+    </div>
+    <pre class="screen" style="font-size:1.04cqw; line-height:1.5; flex:0 0 auto; border-radius:0 0 12px 12px">  <span class="cafe">🔊</span> ENTRADA  audio quechua : common_voice_qxp_48827194.wav (6.9s)
+    [1] ASR  (texto quechua) : <span class="ref">pikunawanmi qayna p'unchay chaqraykichispi llank'arqanchis</span>
+    [2] MT   (crudo, España) : con quienes trabajamos en el día en que <span class="rojo">os</span> llamamos
+        ajustado al Perú     : <span class="pred">con quienes trabajamos en el día en que <span class="cont">los</span> llamamos</span>
+    [3] TTS  (audio español) : <span class="pred">cascada_01_salida_es.wav</span> (3.8s)  <span class="cafe">🔊</span></pre>
+    <ul style="font-size:1.4cqw; margin-top:1em">
+      <li class="c">Se <b>oye</b> la entrada en quechua y la salida en español: la cadena completa, de voz a voz, <b>100 % local</b>.</li>
+      <li class="p">Un paso de normalización ajusta el español <b>peninsular → peruano</b> (<code>os → los</code>) antes de la voz.</li>
+    </ul>
+    <div class="foot"><span><code>python3 demo_cascada.py --reproducir</code> · voz de salida <code>mms-tts-spa</code></span><span class="tag">voz → texto → traducción → voz</span></div>
+  </section>
+
+  <!-- 8 · HONESTIDAD / LIMITACIONES -->
+  <section class="slide">
+    <div class="kicker">Honestidad científica · <b>limitaciones</b></div>
+    <h2>Qué es esto hoy, y qué no</h2>
+    <div class="grid2" style="align-items:start; gap:2.4cqw; flex:0 0 auto">
+      <div class="card">
+        <div class="t cont">Lo demostrado</div>
+        <ul style="font-size:1.5cqw; gap:.6em">
+          <li class="c">La <b>arquitectura completa</b> funciona de voz a voz, 100 % local.</li>
+          <li class="c">Los 3 modelos traen <b>quechua nativo</b> → base sólida sin entrenar.</li>
+        </ul>
+      </div>
+      <div class="card" style="border-color:rgba(240,122,122,.35)">
+        <div class="t rojo">Las limitaciones (honestas)</div>
+        <ul style="font-size:1.5cqw; gap:.6em">
+          <li class="p">Modelos <b>sin afinar</b>: los errores del ASR <b>se propagan</b> por la cascada.</li>
+          <li class="p">La traducción trae <code>quy</code> (Ayacucho), no <code>quz</code> (Cusco), y español peninsular.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="big-note" style="margin-top:1.6em; max-width:48em; font-size:1.95cqw">
+      Estas brechas son <span class="cont">exactamente</span> lo que la tesis cierra al
+      <span class="met">afinar cada pieza en una GPU robusta</span>.</p>
+    <div class="foot"><span>Decir las limitaciones ANTES de que las pregunten = rigor, no debilidad</span><span class="tag">demostrador, no sistema final</span></div>
+  </section>
+
+  <!-- 9 · ROADMAP DE AFINADO EN GPU -->
+  <section class="slide">
+    <div class="kicker">Lo que afina la tesis · <b>entrenamiento en GPU</b></div>
+    <h2>De demostrador a sistema: el afinado</h2>
+    <div class="grid3" style="gap:1.6cqw; flex:0 0 auto; margin-top:.4em">
+      <div class="card">
+        <div class="t proc">1 · ASR — 2_train_mms.py</div>
+        <ul style="font-size:1.35cqw; gap:.5em">
+          <li class="c">Datos: tu corpus <code>qxp</code> <b>(ya listo)</b></li>
+          <li class="p">Afina el adaptador <code>quz</code></li>
+          <li>Meta: <b>↓ WER</b></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="t met">2 · MT — 3_train_mt.py</div>
+        <ul style="font-size:1.35cqw; gap:.5em">
+          <li class="p">Datos: corpus paralelo es↔qu <b>(pendiente)</b></li>
+          <li class="c">Resuelve dialecto <code>quz</code> y registro peruano</li>
+          <li>Meta: <b>BLEU / chrF</b></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="t cont">3 · TTS — 4_train_tts.py</div>
+        <ul style="font-size:1.35cqw; gap:.5em">
+          <li class="c">Datos: el mismo del ASR <b>(ya listo)</b></li>
+          <li class="p">Afinado adversarial (VITS)</li>
+          <li>Meta: <b>voz más natural</b></li>
+        </ul>
+      </div>
+    </div>
+    <p class="dim" style="font-size:1.45cqw; margin-top:1.6em; line-height:1.4">
+      Orden recomendado: <b class="proc">ASR</b> primero (tengo los datos y sube la calidad de toda la
+      cascada) → <b class="met">MT</b> al conseguir el corpus paralelo → <b class="cont">TTS</b> al final.
+      La <b>Quadro P2000 (5 GB)</b> no alcanza para MMS-1B: se usará <b>Colab/Kaggle (T4, 16 GB)</b>.</p>
+    <div class="foot"><span>Dos de tres pasos ya tienen datos listos en el repositorio</span><span class="tag">hoja de ruta del afinado</span></div>
+  </section>
+
+  <!-- 10 · CIERRE -->
+  <section class="slide">
+    <div class="kicker">Cierre</div>
+    <h2>Qué queda demostrado</h2>
+    <p class="big-note" style="max-width:44em">
+      El <span class="proc">pipeline en cascada</span> traduce
+      <span class="cont">voz quechua a voz española</span> de extremo a extremo,
+      <span class="met">100 % local</span> y reproducible.</p>
+    <div class="grid2" style="margin-top:1.6em; align-items:start">
+      <div class="card">
+        <div class="t">Reproducible</div>
+        <p style="font-size:1.5cqw; line-height:1.45" class="muted">Código y datos en GitHub; un
+          comando levanta toda la cascada: <code>python3 demo_cascada.py --reproducir</code>.</p>
+      </div>
+      <div class="card">
+        <div class="t">Siguiente paso</div>
+        <p style="font-size:1.5cqw; line-height:1.45" class="muted">Afinar cada pieza en GPU para
+          cerrar las brechas de dialecto, registro y dominio clínico.</p>
+      </div>
+    </div>
+    <div class="foot"><span>github.com/Alacops/tesis-quechua-salud</span><span class="tag">gracias</span></div>
+  </section>
+
+  <!-- 11 · PREGUNTAS FRECUENTES -->
+  <section class="slide">
+    <div class="kicker">Por si preguntan · <b>frases clave</b></div>
+    <h2>Preguntas frecuentes</h2>
+    <div class="grid2" style="align-items:start; gap:2.2cqw">
+      <ul style="font-size:1.45cqw">
+        <li class="p"><b>¿Es un solo modelo?</b> <span class="muted">No: son <b>tres modelos en cascada</b> (ASR, traducción, voz), cada uno entrenable por separado; se conectan pasándose texto.</span></li>
+        <li><b>¿Por qué se oye con errores?</b> <span class="muted">Son modelos <b>nativos sin afinar</b> y los errores del ASR <b>se propagan</b>. La tesis los corrige afinando cada pieza.</span></li>
+      </ul>
+      <ul style="font-size:1.45cqw">
+        <li class="c"><b>¿Por qué el español suena a España?</b> <span class="muted">NLLB usa un español genérico/peninsular (<code>os</code>, <code>vosotros</code>). Se normaliza a peruano; la solución de fondo es afinar con español del Perú.</span></li>
+        <li><b>¿Se envían datos a la nube?</b> <span class="muted">No: todo corre <b>100 % local</b> en la laptop — clave para la privacidad del paciente.</span></li>
+      </ul>
+    </div>
+    <div class="foot"><span>Modelos de Meta: MMS (ASR), NLLB-200 (traducción), MMS-TTS (voz)</span><span class="tag">Q &amp; A</span></div>
+  </section>
+
+</div>
+
+<div id="prog"></div>
+<div id="hud">
+  <button id="prev" aria-label="Anterior">‹</button>
+  <div id="dots"></div>
+  <span id="count"></span>
+  <button id="next" aria-label="Siguiente">›</button>
+</div>
+<div class="hint">← → espacio · F pantalla completa</div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  const dotsWrap=document.getElementById('dots');
+  const count=document.getElementById('count');
+  const prog=document.getElementById('prog');
+  let i=0;
+  slides.forEach((_,k)=>{
+    const d=document.createElement('div'); d.className='dot'+(k===0?' on':'');
+    d.onclick=()=>go(k); dotsWrap.appendChild(d);
+  });
+  const dots=[...document.querySelectorAll('.dot')];
+  function go(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    dots.forEach((d,k)=>d.classList.toggle('on',k===i));
+    count.textContent=(i+1)+' / '+slides.length;
+    prog.style.width=((i+1)/slides.length*100)+'%';
+  }
+  document.getElementById('next').onclick=()=>go(i+1);
+  document.getElementById('prev').onclick=()=>go(i-1);
+  document.addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();go(i+1);}
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(i-1);}
+    else if(e.key==='Home')go(0);
+    else if(e.key==='End')go(slides.length-1);
+    else if(e.key==='f'||e.key==='F'){
+      if(!document.fullscreenElement)document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+  });
+  go(0);
+</script>
+</body>
+</html>
