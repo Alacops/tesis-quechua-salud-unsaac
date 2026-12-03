@@ -193,7 +193,11 @@ secuencias ac{\'u}sticas y textuales para lograr una traducci{\'o}n bidirecciona
 
 \subsubsection{Modelos multiling{\"u}es preentrenados (MMS, NLLB, Whisper)}
 \textbf{MMS} \parencite{pratap2024mms} cubre el quechua de Cusco (\sig{quz}) en reconocimiento y
-s{\'i}ntesis; \textbf{NLLB} \parencite{costajussa2022nllb} ofrece traducci{\'o}n multiling{\"u}e que
+s{\'i}ntesis\footnote{El reconocimiento de MMS se basa en \emph{wav2vec\,2.0} (un Transformer) y la
+traducci{\'o}n (NLLB) es un Transformer \emph{encoder--decoder} completo. La s{\'i}ntesis (MMS-TTS)
+emplea la arquitectura VITS, cuyo \emph{codificador de texto} es un Transformer; de ah{\'i} que el
+sistema se describa como construido \emph{mediante Transformers}.}; \textbf{NLLB}
+\parencite{costajussa2022nllb} ofrece traducci{\'o}n multiling{\"u}e que
 incluye el quechua de Ayacucho (\sig{quy}); y \textbf{Whisper} \parencite{radford2023whisper} se
 emplea como referencia de ASR con cobertura marginal del quechua. Estos modelos permiten reutilizar
 conocimiento ling{\"u}{\'i}stico general y especializarlo mediante ajuste.
