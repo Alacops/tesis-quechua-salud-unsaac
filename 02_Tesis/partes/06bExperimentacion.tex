@@ -392,7 +392,7 @@ las voces compartidas.
 \end{table}
 
 Para un ASR m{\'e}dico, cuyo objetivo es transcribir \emph{frases nuevas} dichas en
-consulta mediante un modelo de base tipo Whisper \parencite{radford2023whisper}, la
+consulta mediante un modelo multiling{\"u}e preentrenado (MMS) \parencite{pratap2024mms}, la
 amenaza m{\'a}s grave es que el modelo memorice el repertorio fijo de frases. Por ello se
 adopta la \textbf{partici{\'o}n disjunta por frase} como principal, y se conserva la
 disjunta por hablante como evaluaci{\'o}n complementaria de robustez ante voces no vistas;
@@ -442,10 +442,9 @@ entrenamiento previo (Tabla~\ref{tab:demostrador-modelos}). El ASR emplea el mod
 multiling{\"u}e MMS \parencite{pratap2024mms} con su adaptador de idioma \sig{quz}
 (Cusco-Collao, el dialecto objetivo); la traducci{\'o}n emplea NLLB-200
 \parencite{costajussa2022nllb}, que incorpora el quechua de Ayacucho (\sig{quy}); y la
-s{\'i}ntesis emplea MMS-TTS \parencite{pratap2024mms}, que dispone de voz \sig{quz}. Esta
-elecci{\'o}n sustituye al modelo de base tipo Whisper mencionado en la
-Secci{\'o}n~\ref{sec:eda-particion}, pues ---a diferencia de aquel--- estos modelos
-reconocen la fonolog{\'i}a quechua de forma nativa.
+s{\'i}ntesis emplea MMS-TTS \parencite{pratap2024mms}, que dispone de voz \sig{quz}. A
+diferencia de un reconocedor de prop{\'o}sito general, estos modelos reconocen la
+fonolog{\'i}a quechua de forma nativa, por lo que la l{\'i}nea base no parte de cero.
 
 \begin{table}[H]
   \centering
