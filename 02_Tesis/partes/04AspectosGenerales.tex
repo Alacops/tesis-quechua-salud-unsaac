@@ -23,6 +23,8 @@ objetivos, su justificaci{\'o}n y sus alcances. Las hip{\'o}tesis, por su car{\'
 enuncian en el Cap{\'i}tulo~III junto con el dise{\~n}o metodol{\'o}gico que permite someterlas a
 prueba.
 
+% --- 1.1 en ROJO (tecnologia/metodo) ---
+\color{colMetodo}\hypersetup{citecolor=colMetodo,linkcolor=colMetodo}
 \subsection{Contexto y problema general}
 \obsdos{El contexto de esta investigaci{\'o}n se aborda en tres niveles ---internacional, nacional y
 regional--- que, en conjunto, muestran c{\'o}mo una barrera ling{\"u}{\'i}stica hist{\'o}rica se
@@ -49,7 +51,7 @@ inteligencia artificial (IA)\label{ab:ia}--- ha experimentado un cambio de
 paradigma que abre una ventana de oportunidad para estas lenguas. La estrategia dominante ya no es
 entrenar modelos desde cero ---inviable con pocos datos---, sino adaptar (\emph{fine-tuning}\label{tg:finetuning})
 grandes modelos multiling{\"u}es preentrenados\label{tg:preentrenado} que incorporan cientos de idiomas: en la voz, MMS\label{ab:mms}
-\parencite{pratap2024mms} y Whisper \parencite{radford2023whisper}; en la traducci{\'o}n, NLLB\label{ab:nllb}
+\parencite{pratap2024mms}; en la traducci{\'o}n, NLLB\label{ab:nllb}
 \parencite{costajussa2022nllb}.
 
 \noindent Competencias internacionales como AmericasNLP
@@ -183,6 +185,8 @@ bidireccional, para asistir esa interacci{\'o}n cl{\'i}nica.
 
 \begin{figure}[H]
 \centering
+% El caption/nota de un float no heredan el \color del cuerpo: se fijan en rojo (1.1).
+\captionsetup{font={it,color=colMetodo},labelfont={bf,color=colMetodo}}
 \caption{Magnitud de la problem{\'a}tica en Cusco.}
 \label{fig:barreras}
 \begin{tikzpicture}
@@ -200,31 +204,32 @@ bidireccional, para asistir esa interacci{\'o}n cl{\'i}nica.
 \addplot[fill=g12, draw=g11, bar shift=0pt] coordinates {(Analfab. mujer rural,22.8)};
 \end{axis}
 \end{tikzpicture}
-\notaAPA{Elaboraci{\'o}n propia con datos de \textcite{inei2017}, \textcite{essalud2023} e \textcite{inei2023}.}
+{\color{colMetodo}\notaAPA{Elaboraci{\'o}n propia con datos de \textcite{inei2017}, \textcite{essalud2023} e \textcite{inei2023}.}}
 \end{figure}
 
+% --- 1.2 en AZUL (accion/proceso) ---
+\color{colProceso}\hypersetup{citecolor=colProceso,linkcolor=colProceso}
 \subsection{Tecnolog{\'i}a o m{\'e}todo}
 El estado del arte en procesamiento del lenguaje natural ofrece hoy una oportunidad que no
 exist{\'i}a hace pocos a{\~n}os. La estrategia dominante para lenguas de bajo recurso\label{tg:bajorecurso} ya no consiste
 en entrenar modelos desde cero, sino en adaptar (\emph{fine-tuning}) grandes modelos multiling{\"u}es
 preentrenados.
 
-\obstitulo{\noindent Todos estos modelos comparten una misma base: la \textbf{arquitectura
+\noindent Todos estos modelos comparten una misma base: la \textbf{arquitectura
 Transformer}\label{ab:transformer}, hoy el est{\'a}ndar de vanguardia para procesar voz y texto ---la misma tecnolog{\'i}a
-que sostiene a sistemas como Whisper, los traductores neuronales modernos y los grandes modelos de
+que sostiene a los traductores neuronales modernos y a los grandes modelos de
 lenguaje---. Su mecanismo de \emph{autoatenci{\'o}n} pondera el contexto completo de la secuencia, lo
 que la hace especialmente apta para una lengua aglutinante y polisint{\'e}tica\label{tg:polisintetica}
 como el quechua, donde una sola palabra concentra gran parte de la informaci{\'o}n gramatical. Por
 operar de forma nativa sobre dos modalidades ---audio y texto---, se habla de \textbf{arquitecturas
-de transformadores multimodales}.\obsrcuatro{\footnote{El calificativo \emph{multimodal} describe la
+de transformadores multimodales}.\footnote{El calificativo \emph{multimodal} describe la
 \textbf{arquitectura} de los modelos, que opera de forma nativa sobre dos modalidades ---audio y
 texto---; no significa que el sistema reciba m{\'u}ltiples tipos de entrada del usuario (texto,
 im{\'a}genes, etc.). La \textbf{interacci{\'o}n} m{\'e}dico-paciente es \textbf{por voz en ambos
-sentidos}: tanto la entrada como la salida son habladas.}}}
+sentidos}: tanto la entrada como la salida son habladas.}
 
 En la voz, el proyecto MMS \parencite{pratap2024mms} cubre el quechua de Cusco
-(\sig{quz})\label{ab:quz} en reconocimiento y s{\'i}ntesis; Whisper \parencite{radford2023whisper} declara una
-cobertura marginal del quechua y se reserva como l{\'i}nea base. En traducci{\'o}n, NLLB
+(\sig{quz})\label{ab:quz} en reconocimiento y s{\'i}ntesis. En traducci{\'o}n, NLLB
 \parencite{costajussa2022nllb} incluye el quechua de Ayacucho (\sig{quy})\label{ab:quy} y no el de Cusco, por lo
 que el par debe adaptarse a \sig{quz} ---esa brecha dialectal es el n{\'u}cleo del aporte
 t{\'e}cnico---.
@@ -233,6 +238,8 @@ Existen adem{\'a}s antecedentes de traducci{\'o}n neural para esta lengua
 polisint{\'e}tica \parencite{ortega2020quechua,mager2021americasnlp,Ortega2025260} y recursos como el corpus\label{tg:corpus}
 \emph{Huqariq} \parencite{zevallos2022huqariq}.
 
+% --- 1.3 en VERDE (contexto) ---
+\color{colContexto}\hypersetup{citecolor=colContexto,linkcolor=colContexto}
 \subsection{Vac{\'i}o de investigaci{\'o}n}
 Persiste una desconexi{\'o}n entre ambos mundos: el problema social est{\'a} bien documentado y la
 tecnolog{\'i}a base existe, pero nadie ha unido los dos extremos. No se dispone de un corpus
@@ -241,6 +248,8 @@ modelos sobre el vocabulario propio de la consulta m{\'e}dica (triaje, s{\'i}nto
 y NLLB a{\'u}n no cubre la variante de Cusco (\sig{quz}). Cerrar esa intersecci{\'o}n es el aporte
 de este proyecto.
 
+% --- 1.4 en AMARILLO ---
+\color{colAmarillo}\hypersetup{citecolor=colAmarillo,linkcolor=colAmarillo}
 \subsection{Formulaci{\'o}n del problema}
 La formulaci{\'o}n del problema de esta investigaci{\'o}n se concentra en la comunicaci{\'o}n
 m{\'e}dico-paciente mediada por un sistema bidireccional de traducci{\'o}n de voz Quechua--Espa{\~n}ol
@@ -249,7 +258,7 @@ precisi{\'o}n y la comprensi{\'o}n frente a la ausencia de apoyo tecnol{\'o}gico
 
 \subsubsection{Problema general}
 {\textquestiondown}\obsdos{C{\'o}mo \emph{desarrollar un sistema bidireccional de traducci{\'o}n de voz
-Quechua--Espa{\~n}ol} \emph{mediante \obstitulo{Transformers}} (ajuste fino de los
+Quechua--Espa{\~n}ol} \emph{mediante Transformers} (ajuste fino de los
 modelos preentrenados MMS y NLLB) \emph{para la comunicaci{\'o}n m{\'e}dico-paciente en la atenci{\'o}n m{\'e}dica en Cusco}?}
 
 \subsubsection{Problemas espec{\'i}ficos}
@@ -259,6 +268,8 @@ modelos preentrenados MMS y NLLB) \emph{para la comunicaci{\'o}n m{\'e}dico-paci
   \item \obsdos{\textbf{(PE3 --- Validaci{\'o}n).} {\textquestiondown}En qu{\'e} medida el sistema mejora la precisi{\'o}n de la traducci{\'o}n (WER\label{ab:wer}, BLEU\label{ab:bleu}, chrF\label{ab:chrf}), la calidad de la voz (MOS\label{ab:mos}) y la comprensi{\'o}n entre el m{\'e}dico y el paciente, frente a no contar con apoyo tecnol{\'o}gico? \textbf{Aporte:} Demuestra si el sistema resuelve el problema general.}
 \end{enumerate}
 
+% --- 1.5 en ROJO ---
+\color{colMetodo}\hypersetup{citecolor=colMetodo,linkcolor=colMetodo}
 \subsection{Propuesta de soluci{\'o}n}
 Se propone desarrollar y evaluar un sistema bidireccional de traducci{\'o}n de voz
 Quechua--Espa{\~n}ol para consultas m{\'e}dicas, que encadena reconocimiento de voz (MMS),
@@ -280,11 +291,13 @@ al ruido del reconocedor; su validez se somete a dos ablaciones complementarias 
 (\emph{leave-one-out} de componentes) y de \emph{calidad del corpus}---, de modo que la mejora quede
 atribuida a causas identificables y no a un resultado agregado.}
 
+% --- 1.6 en ROJO ---
+\color{colMetodo}\hypersetup{citecolor=colMetodo,linkcolor=colMetodo}
 \subsection{Objetivos}
 
 \subsubsection{Objetivo general}
 \nuevo{Desarrollar un sistema bidireccional de traducci{\'o}n de voz Quechua--Espa{\~n}ol para la
-comunicaci{\'o}n m{\'e}dico-paciente, mediante \obstitulo{Transformers} (ajuste fino
+comunicaci{\'o}n m{\'e}dico-paciente, mediante Transformers (ajuste fino
 de los modelos preentrenados MMS y NLLB), en la atenci{\'o}n m{\'e}dica en Cusco.}
 
 \subsubsection{Objetivos espec{\'i}ficos}
@@ -294,11 +307,13 @@ de los modelos preentrenados MMS y NLLB), en la atenci{\'o}n m{\'e}dica en Cusco
   \item \obsdos{\textbf{(OE3 --- Validaci{\'o}n).} Evaluar en qu{\'e} medida el sistema mejora la precisi{\'o}n de la traducci{\'o}n (WER, BLEU, chrF), la calidad de la voz (MOS) y la comprensi{\'o}n entre el m{\'e}dico y el paciente, frente a no contar con apoyo tecnol{\'o}gico.} \obscuatro{La evaluaci{\'o}n prioriza la \textbf{mejora relativa} del m{\'o}dulo de traducci{\'o}n adaptado sobre el \emph{baseline} sin ajustar y la \textbf{preservaci{\'o}n del contenido cl{\'i}nico}, e incluye un experimento de \emph{ablaci{\'o}n de la calidad del corpus} (referencias validadas por expertos \emph{vs.}\ traducci{\'o}n autom{\'a}tica gen{\'e}rica).}
 \end{enumerate}
 
+% --- 1.7 en NEGRO (se restablece el color por defecto) ---
+\color{black}\hypersetup{citecolor=black,linkcolor=black}
 \subsection{Justificaci{\'o}n}
 \noindent La investigaci{\'o}n se justifica en cuatro dimensiones:
 \begin{itemize}\setlength{\itemsep}{1pt}
   \item \textbf{Te{\'o}rica:} Aporta evidencia emp{\'i}rica del desempe{\~n}o de modelos
-  preentrenados \obstitulo{basados en \emph{Transformers}} en una lengua
+  preentrenados mediante \emph{Transformers} en una lengua
   de bajo recurso y morfolog{\'i}a aglutinante compleja.
   \item \textbf{Pr{\'a}ctica:} Entrega un prototipo piloteable en un centro de salud.
   \item \textbf{Social:} Ataca una inequidad documentada en el acceso a la salud
@@ -334,6 +349,8 @@ y el prestigio digital del quechua.
   \item Resultados circunscritos a la variante de Cusco; no generalizables sin ajuste a otras variantes.
 \end{itemize}
 
+% --- 1.8 en NEGRO ---
+\color{black}\hypersetup{citecolor=black,linkcolor=black}
 \subsection{Organizaci{\'o}n de la tesis}
 El documento se organiza en cinco cap{\'i}tulos:
 \begin{itemize}\setlength{\itemsep}{1pt}
@@ -351,3 +368,6 @@ El documento se organiza en cinco cap{\'i}tulos:
 \nuevo{\noindent La \textbf{matriz de consistencia}, incluida al cierre del Cap{\'i}tulo~III,
 articula de forma integral el problema, los objetivos, las hip{\'o}tesis, las variables y la
 metodolog{\'i}a.}
+
+% --- Fin del Capitulo I: se restablecen los colores por defecto para los siguientes capitulos ---
+\color{black}\hypersetup{citecolor=azulUNSAAC,linkcolor=black}

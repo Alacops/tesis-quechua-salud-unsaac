@@ -80,7 +80,7 @@ a la presente tesis. Al final, la Tabla~\ref{tab:sintesis} sintetiza el conjunto
 \noindent\textbf{\obscuatro{Antecedente 7.}}
 \begin{itemize}\setlength{\itemsep}{1pt}
   \item \textbf{Cita y t{\'i}tulo:} \obscuatro{\textcite{QuispePalomino2026}, \emph{Evaluaci{\'o}n de modelos de reconocimiento de voz para traducci{\'o}n quechua-espa{\~n}ol en el {\'a}mbito m{\'e}dico en Cusco} (tesis, UNSAAC\label{ab:unsaac}); traducci{\'o}n de voz Quechua--Espa{\~n}ol en consultas m{\'e}dicas de Cusco.}
-  \item \textbf{Dise{\~n}o metodol{\'o}gico:} \obscuatro{Cuantitativo-experimental; compara el enfoque en cascada (Whisper$+$NLLB) frente a la traducci{\'o}n directa (SpeechT5) sobre un conjunto de prueba del dominio m{\'e}dico.}
+  \item \textbf{Dise{\~n}o metodol{\'o}gico:} \obscuatro{Cuantitativo-experimental; compara un enfoque en cascada (ASR$+$NLLB) frente a la traducci{\'o}n directa (SpeechT5) sobre un conjunto de prueba del dominio m{\'e}dico.}
   \item \textbf{Instrumentos:} \obscuatro{Modelos preentrenados afinados por transferencia, evaluados con BLEU y chrF, con atribuci{\'o}n del error por componente (ASR \emph{vs.}\ MT) y una matriz de errores graduada por impacto cl{\'i}nico.}
   \item \textbf{Resultados y conclusi{\'o}n:} \obscuatro{El mejor sistema (cascada) alcanz{\'o} \textbf{5.91 BLEU} y \textbf{24.66 chrF}; el estudio sit{\'u}a el principal cuello de botella en el \emph{m{\'o}dulo de traducci{\'o}n} ---con transcripci{\'o}n perfecta el techo es $\approx$8.70 BLEU--- y no en el reconocimiento de voz, y concluye que lo decisivo no es el volumen de datos general sino la \emph{cantidad y calidad} de datos del dominio cl{\'i}nico.}
   \item \textbf{Aporte a la tesis:} \obscuatro{Es el antecedente local m{\'a}s cercano ---mismo dominio, variante \sig{quz} y regi{\'o}n---; su diagn{\'o}stico orienta tres decisiones de dise{\~n}o de esta tesis: (i)~priorizar el fortalecimiento y la calidad del corpus cl{\'i}nico y del m{\'o}dulo de traducci{\'o}n, (ii)~emplear referencias validadas por hablantes nativos en lugar de traducci{\'o}n autom{\'a}tica de prop{\'o}sito general, y (iii)~fijar criterios de {\'e}xito realistas para el par en el dominio cl{\'i}nico (Cap{\'i}tulo~III, Tabla~\ref{tab:metas}).}
@@ -191,19 +191,18 @@ transformadores multimodales}, en la que un mismo principio de autoatenci{\'o}n 
 secuencias ac{\'u}sticas y textuales para lograr una traducci{\'o}n bidireccional por voz.}
 \end{bloqueNuevo}
 
-\subsubsection{Modelos multiling{\"u}es preentrenados (MMS, NLLB, Whisper)}
+\subsubsection{Modelos multiling{\"u}es preentrenados (MMS, NLLB)}
 \textbf{MMS} \parencite{pratap2024mms} cubre el quechua de Cusco (\sig{quz}) en reconocimiento y
 s{\'i}ntesis\footnote{El reconocimiento de MMS se basa en \emph{wav2vec\,2.0} (un Transformer) y la
 traducci{\'o}n (NLLB) es un Transformer \emph{encoder--decoder} completo. La s{\'i}ntesis (MMS-TTS)
 emplea la arquitectura VITS, cuyo \emph{codificador de texto} es un Transformer; de ah{\'i} que el
 sistema se describa como construido \emph{mediante Transformers}.}; \textbf{NLLB}
 \parencite{costajussa2022nllb} ofrece traducci{\'o}n multiling{\"u}e que
-incluye el quechua de Ayacucho (\sig{quy}); y \textbf{Whisper} \parencite{radford2023whisper} se
-emplea como referencia de ASR con cobertura marginal del quechua. Estos modelos permiten reutilizar
+incluye el quechua de Ayacucho (\sig{quy}). Estos modelos permiten reutilizar
 conocimiento ling{\"u}{\'i}stico general y especializarlo mediante ajuste.
 
 \nuevo{Conviene distinguir la \emph{teor{\'i}a} de la \emph{herramienta}: el Transformer
-(ecuaci{\'o}n~\ref{eq:atencion}) es el modelo abstracto, mientras que MMS, NLLB y Whisper son
+(ecuaci{\'o}n~\ref{eq:atencion}) es el modelo abstracto, mientras que MMS y NLLB son
 \emph{frameworks} preentrenados que lo implementan y que en esta tesis se reutilizan por ajuste
 fino.}
 

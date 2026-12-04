@@ -33,6 +33,10 @@
 % ---- Matematica (atencion, perdida, flujo de datos de la cascada) ----
 \usepackage{amsmath}
 
+% ---- Capturas de consola (salida real del demostrador en cascada) ----
+% fvextra (sobre fancyvrb) da soporte correcto a UTF-8 dentro de los entornos Verbatim.
+\usepackage{fvextra}
+
 % ---- Pagina apaisada para la matriz de consistencia ----
 \usepackage{pdflscape}
 
@@ -49,6 +53,8 @@
 \usepackage{xcolor}
 \definecolor{azulUNSAAC}{RGB}{0,71,133}
 \definecolor{grisSuave}{RGB}{240,240,240}
+\definecolor{termBg}{RGB}{245,245,245}     % fondo de las capturas de consola
+\definecolor{termBorde}{RGB}{180,180,180}  % borde de las capturas de consola
 
 % ---- Rutas de imagenes (logo, figuras) ----
 \graphicspath{{imagenes/}{./}{../}}
@@ -88,13 +94,14 @@
 \usepackage{indentfirst}
 
 % ============================================================
-%  Colores de la "ecuacion universal" del titulo (cafe/rojo/verde)
+%  Colores de la "ecuacion universal" del titulo (azul/rojo/verde)
 %  Esquema estandarizado (marco del docente): el titulo se descompone en tres
 %  componentes, cada uno con un color fijo reutilizable en todo el proyecto.
 % ============================================================
-\definecolor{colProceso}{RGB}{122,66,20}   % cafe  -> Proceso / Accion
+\definecolor{colProceso}{RGB}{27,82,158}    % azul  -> Accion / Proceso
 \definecolor{colMetodo}{RGB}{176,42,42}     % rojo  -> Tecnologia / Metodo
 \definecolor{colContexto}{RGB}{31,110,54}   % verde -> Contexto / Aplicacion
+\definecolor{colAmarillo}{RGB}{176,137,0}   % amarillo (ocre legible sobre blanco)
 
 % ============================================================
 %  CORRECCIONES A OBSERVACIONES (revision del asesor)

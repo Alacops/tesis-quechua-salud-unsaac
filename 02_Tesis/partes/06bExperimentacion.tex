@@ -467,29 +467,86 @@ fonolog{\'i}a quechua de forma nativa, por lo que la l{\'i}nea base no parte de 
 \subsubsection{Ejecuci{\'o}n de extremo a extremo}
 \label{sec:demostrador-e2e}
 
-La Tabla~\ref{tab:demostrador-traza} traza una ejecuci{\'o}n real en el sentido
-paciente\,$\rightarrow$\,m{\'e}dico: un audio del corpus se transcribe, se traduce al
-espa{\~n}ol y se vuelve a sintetizar como voz. La cadena produce una salida inteligible, y
+La Figura~\ref{fig:demostrador-consola} reproduce la salida de consola de una
+ejecuci{\'o}n real sobre \textbf{tres audios} del corpus, en el sentido
+paciente\,$\rightarrow$\,m{\'e}dico: cada audio se transcribe (ASR), se traduce al
+espa{\~n}ol (MT) y se sintetiza como voz (TTS). La cadena produce una salida inteligible, y
 la ejecuci{\'o}n completa ---carga de los tres modelos, inferencia y s{\'i}ntesis---
-transcurre en CPU, lo que confirma su \textbf{reproducibilidad en equipo modesto}.
+transcurre {\'i}ntegramente en CPU, lo que confirma su \textbf{reproducibilidad en equipo
+modesto}. Las frases corresponden al \textbf{dominio cl{\'i}nico} (triaje, s{\'i}ntomas e
+indicaciones). Dado que se trata de la \textbf{l{\'i}nea base nativa sin ajuste fino}
+---el \emph{fine-tuning} de cada componente requiere una \textbf{GPU robusta a{\'u}n no
+disponible}---, la transcripci{\'o}n presenta errores elevados sobre ese vocabulario
+especializado: la Tabla~\ref{tab:demostrador-wer} reporta un \textbf{WER} medio de
+\textbf{77,8\,\%} sobre los tres clips ---muy por encima del dominio general--- porque el
+l{\'e}xico m{\'e}dico (p.\,ej.\ \emph{uma nanay}, `dolor de cabeza'; \emph{wiksa},
+`barriga') no est{\'a} cubierto por el modelo nativo. Ese valor fija el punto de partida que
+el ajuste fino sobre corpus cl{\'i}nico busca reducir.
+
+\begin{figure}[H]
+  \centering
+  \caption{Captura de la salida del demostrador en cascada (ejecuci{\'o}n real en CPU)}
+  \label{fig:demostrador-consola}
+\begin{Verbatim}[frame=single,framesep=5pt,rulecolor=\color{termBorde},fontsize=\footnotesize,baselinestretch=1,breaklines=true,breakanywhere=true,breaksymbolright=\tiny$\hookleftarrow$]
+DEMOSTRACIÓN EN CASCADA  —  pipeline COMPLETO  ASR -> MT -> TTS
+Sentido: PACIENTE (habla quechua)  ->  MÉDICO (escucha en español)
+==========================================================================
+RESULTADO DE LA CASCADA (end-to-end)  —  frases del dominio clínico
+==========================================================================
+
+ENTRADA  audio quechua : common_voice_qxp_42872225.wav  (5.1s)
+  [1] ASR  (texto quechua) : ipayqa uman na naywanmi unrocan
+  [2] MT   (texto español) : mi cabeza no está enferma
+  [3] TTS  (audio español) : outputs_tts/cascada_01_salida_es.wav  (3.0s)
+  (referencia humana quechua: Ipayqa uma nanaywanmi unqushan)
+
+ENTRADA  audio quechua : common_voice_qxp_48908436.wav  (4.3s)
+  [1] ASR  (texto quechua) : wiksaq'eweytaq sapqhap'isunkimun
+  [2] MT   (texto español) : Cuando se encuentren solos
+  [3] TTS  (audio español) : outputs_tts/cascada_02_salida_es.wav  (2.5s)
+  (referencia humana quechua: Wiksa q'iwiytaq hap'isunkiman.)
+
+ENTRADA  audio quechua : common_voice_qxp_48832158.wav  (5.1s)
+  [1] ASR  (texto quechua) : sipas maypin hap'ichikunki
+  [2] MT   (texto español) : ¿Dónde estás?
+  [3] TTS  (audio español) : outputs_tts/cascada_03_salida_es.wav  (1.8s)
+  (referencia humana quechua: Sipas, maypin hampichikunki?)
+==========================================================================
+Cadena completa: VOZ quechua -> texto -> traducción -> VOZ español, 100% local.
+\end{Verbatim}
+  \notaAPA{Salida textual real de \texttt{demo\_cascada.py} (\texttt{N\_DEMO=3}) sobre el
+  conjunto \texttt{demo\_salud.csv}, ejecutada {\'i}ntegramente en local sobre CPU. El ASR
+  preserva la glotalizaci{\'o}n fon{\'e}mica (\emph{p', q', k'}); cuando NLLB produce
+  espa{\~n}ol peninsular, se normaliza al del Per{\'u} antes de la s{\'i}ntesis.
+  Elaboraci{\'o}n propia.}
+\end{figure}
+
+La Tabla~\ref{tab:demostrador-wer} cuantifica el reconocimiento de voz de esa misma
+ejecuci{\'o}n. Los valores son altos ---propios de una l{\'i}nea base \emph{sin} ajuste
+fino--- y responden a sustituciones dialectales y a errores de segmentaci{\'o}n del quechua
+aglutinante; constituyen la referencia que el \emph{fine-tuning} sobre GPU (Cap{\'i}tulo~III)
+debe mejorar.
 
 \begin{table}[H]
   \centering
-  \caption{Traza de una ejecuci{\'o}n de la cascada (sentido paciente $\rightarrow$ m{\'e}dico)}
-  \label{tab:demostrador-traza}
+  \caption{WER del reconocimiento (ASR) en la ejecuci{\'o}n del demostrador}
+  \label{tab:demostrador-wer}
   \small
-  \begin{tabularx}{\linewidth}{@{}l X@{}}
+  \begin{tabularx}{\linewidth}{@{}l c c X@{}}
     \toprule
-    Etapa & Contenido \\
+    Audio (clip \texttt{qxp}) & Duraci{\'o}n & WER & Tipo de error dominante \\
     \midrule
-    Entrada (voz \sig{quz}) & \emph{audio} de 6,9\,s del corpus \\
-    ASR (texto quechua) & \texttt{pikunawanmi qayna p'unchay chaqraykichispi llank'arqanchis} \\
-    MT (espa{\~n}ol) & con quienes trabajamos en el d{\'i}a en que los llamamos \\
-    TTS (voz espa{\~n}ola) & \emph{audio} sintetizado de 3,8\,s \\
+    \texttt{\dots42872225} & 5,1\,s & 100,0\,\% & l{\'e}xico cl{\'i}nico (\emph{uma nanay}, `dolor de cabeza') y sentido invertido \\
+    \texttt{\dots48908436} & 4,3\,s & 100,0\,\% & segmentaci{\'o}n y l{\'e}xico (\emph{wiksa}, `barriga'; \emph{q'iwiy}) \\
+    \texttt{\dots48832158} & 5,1\,s & 33,3\,\% & sustituci{\'o}n (\emph{hampichikunki}\,$\to$\,\emph{hap'ichikunki}, `curarse') \\
+    \midrule
+    \textbf{Promedio} & \multicolumn{3}{l}{\textbf{77,8\,\%} \quad(l{\'i}nea base nativa cl{\'i}nica, sin ajuste fino)} \\
     \bottomrule
   \end{tabularx}
-  \notaAPA{Ejecuci{\'o}n local en CPU. El ASR preserva la glotalizaci{\'o}n fon{\'e}mica
-  (\emph{p', q'}). Elaboraci{\'o}n propia.}
+  \notaAPA{WER sobre texto normalizado (min{\'u}sculas, sin puntuaci{\'o}n, glotalizaci{\'o}n
+  preservada), calculado con \texttt{demo\_cascada.py} sobre \texttt{demo\_salud.csv}. El
+  error del ASR se \emph{propaga} a la traducci{\'o}n. El WER elevado es coherente con una
+  l{\'i}nea base nativa evaluada en vocabulario m{\'e}dico fuera de dominio. Elaboraci{\'o}n propia.}
 \end{table}
 
 \subsubsection{Brechas observadas y su tratamiento}
@@ -497,7 +554,11 @@ transcurre en CPU, lo que confirma su \textbf{reproducibilidad en equipo modesto
 
 El demostrador tambi{\'e}n expone, con transparencia, las limitaciones que la tesis debe
 resolver. Primero, al ser una \emph{cascada}, los errores del ASR \textbf{se propagan} a
-las etapas siguientes: una transcripci{\'o}n imperfecta degrada la traducci{\'o}n. Segundo,
+las etapas siguientes: una transcripci{\'o}n imperfecta degrada la traducci{\'o}n ---en el
+primer clip cl{\'i}nico, la frase cuyo sentido es \emph{``su t{\'i}a est{\'a} enferma con
+dolor de cabeza''} se transcribe mal y acaba traducida como \emph{``mi cabeza no est{\'a}
+enferma''}, un error que \textbf{invierte el mensaje cl{\'i}nico} y ser{\'i}a peligroso en
+consulta---. Segundo,
 el componente de traducci{\'o}n dispone del quechua de Ayacucho (\sig{quy}) y no del de
 Cusco (\sig{quz}), hermanos cercanos del quechua sure{\~n}o pero no id{\'e}nticos. Tercero,
 NLLB produce un espa{\~n}ol de registro \textbf{peninsular} (p.\,ej.\ el cl{\'i}tico
