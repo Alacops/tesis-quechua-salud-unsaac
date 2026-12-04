@@ -1,5 +1,5 @@
 """
-preflight_demo_mms.py — Verificacion previa de la demo v2 (MMS).
+preflight_demo_mms.py — Verificacion previa de la demo del ASR (MMS).
 
 Comprueba en segundos, ANTES de exponer, que la demo de MMS puede correr:
 dependencias, datos, y lo mas importante -> que el modelo MMS esta DESCARGADO
@@ -45,7 +45,7 @@ def aviso(cond, ok_msg, warn_msg):
 
 
 print("=" * 74)
-print("VERIFICACION PREVIA DE LA DEMO v2  (dataset limpio -> MMS con quechua nativo)")
+print("VERIFICACION PREVIA DE LA DEMO ASR  (dataset limpio -> MMS con quechua nativo)")
 print("=" * 74)
 
 # --- 1) Dependencias --- (solo se comprueba que ESTAN instaladas, sin importarlas:
@@ -146,7 +146,7 @@ aviso(
 
 print("=" * 74)
 if criticos_fallidos == 0:
-    print("RESULTADO:  TODO LISTO. La demo v2 (MMS) puede ejecutarse con seguridad.")
+    print("RESULTADO:  TODO LISTO. La demo del ASR (MMS) puede ejecutarse con seguridad.")
     print("=" * 74)
     sys.exit(0)
 else:

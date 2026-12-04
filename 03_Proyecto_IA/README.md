@@ -1,95 +1,119 @@
-# Proyecto IA — Reconocimiento de voz (ASR) en quechua
+# Proyecto IA — Traducción de voz quechua↔español en cascada (ASR → MT → TTS)
 
-## ¿Qué hace el modelo?
+## ¿Qué hace el sistema?
 
-Realiza *fine-tuning* del modelo **Whisper-tiny** (OpenAI, ~39 millones de
-parámetros) para **reconocimiento automático de voz (ASR) en quechua**: recibe un
-audio hablado en quechua y produce su **transcripción en texto**. Es el componente
-de entrada del pipeline de la tesis (ASR → traducción → síntesis de voz) orientado a
-la comunicación médico–paciente.
+Encadena **tres modelos multilingües de código abierto** para traducir **voz a voz**
+entre quechua y español, orientado a la comunicación médico–paciente:
 
-El entrenamiento está acotado para ejecutarse dentro de los límites de hardware del
-evaluador (GPU Quadro P2000, **5 GB de VRAM**; 62 GB de RAM; CUDA 13.0): se usa un
-modelo pequeño, lotes reducidos, *gradient checkpointing*, precisión mixta (fp16) en
-GPU y un **tope explícito de fracción de VRAM**. Si no hay GPU disponible, el código
-hace *fallback* automático a CPU.
+```
+AUDIO quechua (paciente)
+   →  [1] ASR  (MMS)       →  texto quechua
+   →  [2] MT   (NLLB)      →  texto español
+   →  [3] TTS  (MMS-TTS)   →  AUDIO español (para el médico)
+```
 
-## Dos versiones del reconocedor (ASR)
+Todo se ejecuta **100 % en local y sobre CPU** (sin envío de datos a la nube,
+requisito ético en el dominio clínico), al alcance de un equipo modesto. Los tres
+modelos **ya incorporan el quechua sureño** de forma nativa, por lo que el
+demostrador funciona **sin entrenar nada**: es la línea base sobre la que la tesis
+aplica el *fine-tuning*.
 
-| Versión | Script | Modelo base | Para qué | Hardware |
-|---|---|---|---|---|
-| **v1 (demo)** | `2_train.py` | Whisper-tiny (39M) | Demostración reproducible con tope de **5 GB VRAM**. Whisper no soporta quechua: usa el token de **español** como proxy. | CPU/GPU modesta |
-| **v2 (tesis)** | `2_train_mms.py` | Meta **MMS-1B** | Modelo que **sí incluye quechua** de forma nativa; se afina solo el **adaptador** del idioma (base de 1B congelada). Mejor WER. | GPU robusta (sin tope de VRAM) |
+## La demostración: `demo_cascada.py`
 
-> La **v2** es el camino de la tesis: parte de una representación que ya conoce la
-> fonología quechua sur (variantes `quz`/`quy`, hermanas de `qxp` Puno), construye el
-> vocabulario CTC preservando la glotalización (`p' t' ch' k' q'`) y mide el **WER**
-> sobre una partición *held-out*. Exporta a `./outputs_mms/` para no tocar el modelo
-> de la demo. La **v1** se conserva intacta para la demostración ya blindada.
+Es la **demo principal** del proyecto. Ejecuta la cadena completa de extremo a
+extremo en una sola corrida (sentido paciente → médico): se **oye** la entrada en
+quechua y la salida en español.
+
+```bash
+cd 03_Proyecto_IA
+source venv_alumno/bin/activate
+
+python3 demo_cascada.py --reproducir          # cascada + oír entrada y salida
+N_DEMO=3 python3 demo_cascada.py              # procesa 3 audios (genera los .wav)
+AUDIO_IDX=5 python3 demo_cascada.py --reproducir   # empezar en otro audio del dataset
+```
+
+Por defecto la demo usa **frases del dominio clínico** (`data/demo_salud.csv`: triaje,
+síntomas e indicaciones — p. ej. *"Ipayqa uma nanaywanmi unqushan"*, 'su tía está enferma
+con dolor de cabeza'). Para otro conjunto se pasa `META_CSV=<ruta.csv>`.
+
+El script carga cada modelo, lo usa y lo **libera** antes del siguiente para cuidar
+la RAM de una laptop. Los audios de salida en español se guardan en `./outputs_tts/`.
+El guion de exposición está en [`GUION_DEMO_CASCADA_5MIN.md`](GUION_DEMO_CASCADA_5MIN.md).
+
+### Modelos base (Meta, acceso abierto)
+
+| Componente | Modelo base | Quechua | Función |
+|---|---|---|---|
+| **ASR** | `facebook/mms-1b-all` | `quz` (Cusco-Collao) | voz quechua → texto |
+| **MT**  | `facebook/nllb-200-distilled-600M` | `quy` (Ayacucho) | texto quechua ↔ español |
+| **TTS** | `facebook/mms-tts-spa` / `-quz` | `quz` | texto → voz |
+
+## Demos por componente (complementarias)
+
+Para inspeccionar cada etapa por separado:
+
+| Script | Etapa | Qué muestra |
+|---|---|---|
+| `demo_pipeline_mms.py` | ASR | transcribe audios reales con MMS y mide WER |
+| `demo_pipeline_mt.py`  | MT  | traduce quechua ↔ español con NLLB |
+| `demo_pipeline_tts.py` | TTS | sintetiza voz a partir de texto con MMS-TTS |
+
+Cada una tiene su guion (`GUION_DEMO_*_5MIN.md`) y su verificación previa
+(`preflight_demo_*.py`).
+
+## El camino de la tesis: *fine-tuning* por componente
+
+El demostrador usa los modelos **nativos sin afinar**; de ahí provienen sus errores
+(dialecto `quy`≠`quz`, léxico clínico, registro peninsular) que **se propagan** por la
+cascada. La tesis los reduce afinando cada pieza sobre datos del dominio:
+
+| Script | Afina | Salida |
+|---|---|---|
+| `2_train_mms.py` | ASR (adaptador `quz` de MMS) | `./outputs_mms/` |
+| `3_train_mt.py`  | MT (NLLB `quy`→`quz` clínico) | `./outputs_mt/` |
+| `4_train_tts.py` | TTS (voz `quz`) | `./outputs_tts_train/` |
+
+> **Requiere GPU robusta.** El *fine-tuning* no cabe en el equipo local (WSL2 sin GPU
+> dedicada), que se reserva para la **inferencia** del demostrador. El entrenamiento
+> se realiza en **GPU en la nube** (Colab Pro, Kaggle o nube institucional) con
+> técnicas de bajo consumo de memoria (LoRA/PEFT). Mientras esa etapa esté pendiente,
+> los resultados mostrados corresponden a la **línea base nativa** en CPU.
+
+## Datos
+
+Subconjunto `validated` de **Mozilla Common Voice 27.0**, variedad quechua sureño
+`qxp` (Puno, variante Collao, hermana del cusqueño), filtrado al dominio **salud**.
+Audio `.wav` 16 kHz mono + `metadata.csv` (`audio_path,text`). Las transcripciones
+están **normalizadas** (Unicode NFC, minúsculas, puntuación no pronunciada eliminada)
+y **preservan la glotalización** fonémica del quechua (`p'`, `t'`, `ch'`, `k'`, `q'`).
+La preparación (limpieza de *outliers* por IQR y **partición anti-fuga** por frase)
+es coherente con el Cap. IV de la tesis. El dataset se obtiene con
+`python3 1_setup_data.py` (no se incluye en el `.zip`).
 
 ## Estructura de la entrega
 
 ```
-1_setup_data.py     # Descarga el dataset desde Google Drive y lo deja en ./data/
-2_train.py          # Entrena el modelo leyendo ./data/ y exporta a ./outputs/
-requirements.txt    # Dependencias con versiones exactas validadas
-README.md           # Este archivo
+demo_cascada.py        # DEMO PRINCIPAL: pipeline completo ASR → MT → TTS
+demo_pipeline_mms.py   # demo del ASR (MMS)
+demo_pipeline_mt.py    # demo de la traducción (NLLB)
+demo_pipeline_tts.py   # demo de la síntesis (MMS-TTS)
+2_train_mms.py         # fine-tuning del ASR (requiere GPU)
+3_train_mt.py          # fine-tuning de la traducción (requiere GPU)
+4_train_tts.py         # fine-tuning de la síntesis (requiere GPU)
+1_setup_data.py        # descarga y prepara el dataset en ./data/
+es_peru.py             # normaliza el español peninsular de NLLB al del Perú
+requirements.txt       # dependencias con versiones exactas
 ```
 
-> **Dataset**: 400 clips de voz en **quechua de Puno** (variedad Collao, hermana del
-> cusqueño) del corpus **Mozilla Common Voice 27.0** (licencia CC0), filtrados al
-> dominio **salud** por relevancia para la tesis. Audio en `.wav` 16 kHz mono +
-> `metadata.csv` (`audio_path,text`).
->
-> **Procedencia y limpieza (coherente con el Cap. IV de la tesis)**: los clips se
-> toman del subconjunto `validated` tras el EDA del corpus — limpieza de *outliers*
-> por IQR y **partición anti-fuga** (split por frase, `split_sentence`, para que el
-> modelo no memorice el repertorio fijo de oraciones). Las transcripciones están
-> **normalizadas** (Unicode NFC, minúsculas, puntuación no pronunciada eliminada) y
-> **preservan la glotalización** fonémica del quechua (`p'`, `t'`, `ch'`, `k'`, `q'`)
-> y los acentos de la fuente. Se usan frases **distintas** del split de entrenamiento.
->
-> **Nota sobre el idioma**: Whisper no incluye el quechua entre sus idiomas nativos,
-> por lo que se usa el token de **español** como idioma base (comparte ortografía con
-> el quechua sureño) y el modelo se afina sobre transcripciones en quechua.
-
-> El dataset **no** se incluye en el `.zip`. Se descarga automáticamente desde
-> Google Drive al ejecutar `1_setup_data.py`.
-
-## Cómo ejecutar
+## Instalación
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv venv_alumno
+source venv_alumno/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-python3 1_setup_data.py    # crea ./data/ con el dataset
-python3 2_train.py         # entrena y crea ./outputs/
+python3 1_setup_data.py      # crea ./data/ con el dataset
+python3 demo_cascada.py      # ejecuta la cascada completa
 ```
-
-### Variables opcionales (ajuste de recursos)
-
-| Variable | Descripción | Valor por defecto |
-|---|---|---|
-| `MAX_TRAIN_SAMPLES` | Nº de ejemplos de entrenamiento | 200 |
-| `MAX_STEPS` | Pasos máximos de entrenamiento | 100 |
-| `BATCH_SIZE` | Tamaño de lote por dispositivo | 4 |
-| `VRAM_FRACTION` | Fracción de VRAM como tope | 0.30 (~5 GB) |
-
-## Tiempo estimado de ejecución
-
-| Script | GPU (Quadro P2000, 5 GB) | CPU (sin GPU) |
-|---|---|---|
-| `1_setup_data.py` | 1–5 min (según tamaño del dataset y red) | igual |
-| `2_train.py` (config por defecto: 100 pasos, 200 ejemplos) | ~5–10 min | ~20–40 min |
-
-> Los tiempos son aproximados y dependen del tamaño real del dataset y de la
-> conexión. La descarga de los pesos de Whisper-tiny (~150 MB) ocurre una sola vez.
-
-## Salidas
-
-Al terminar, en `./outputs/` se generan:
-
-- `modelo_quechua_asr/` — modelo y procesador entrenados.
-- `metricas.json` — métricas del entrenamiento (loss, dispositivo, tiempo, etc.).

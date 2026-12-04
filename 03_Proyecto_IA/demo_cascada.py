@@ -54,6 +54,10 @@ TTS_MODEL = os.environ.get("TTS_MODEL", "facebook/mms-tts-spa")  # VOZ de salida
 SAMPLING_RATE = 16000
 N_DEMO = int(os.environ.get("N_DEMO", "1"))
 AUDIO_IDX = int(os.environ.get("AUDIO_IDX", "0"))
+# CSV de la demo. Por defecto usa data/demo_salud.csv (frases del dominio CLINICO:
+# triaje, sintomas, indicaciones); si no existe, cae al metadata.csv general del
+# dataset. Se puede forzar otro CSV con la variable de entorno META_CSV.
+META_CSV = os.environ.get("META_CSV", "")
 REPRODUCIR = "--reproducir" in sys.argv
 
 LINEA = "=" * 74
@@ -88,10 +92,21 @@ def reproducir_wav(ruta):
 def cargar_ejemplos(n, inicio):
     """Toma n filas (audio, texto de referencia) del dataset."""
     import pandas as pd
-    metas = list(DATA_DIR.rglob("metadata.csv"))
-    if not metas:
-        return [], None
-    meta = metas[0]
+    if META_CSV:
+        meta = Path(META_CSV)
+        if not meta.is_absolute():
+            meta = PROJECT_DIR / META_CSV
+        if not meta.exists():
+            return [], None
+    else:
+        salud = DATA_DIR / "demo_salud.csv"
+        if salud.exists():
+            meta = salud          # demo clinica por defecto
+        else:
+            metas = list(DATA_DIR.rglob("metadata.csv"))
+            if not metas:
+                return [], None
+            meta = metas[0]
     base = meta.parent
     df = pd.read_csv(meta).iloc[inicio:inicio + n]
     filas = []

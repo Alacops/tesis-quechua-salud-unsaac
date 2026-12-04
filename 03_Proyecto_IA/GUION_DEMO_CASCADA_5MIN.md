@@ -53,14 +53,17 @@ Esto, para cada audio: imprime la cadena **y reproduce** primero la **entrada en
 
 ---
 
-## Captura real (de tu laptop, CPU)
+## Captura real (de tu laptop, CPU) — frase del dominio clínico
 
 ```
-ENTRADA  audio quechua : common_voice_qxp_48827194.wav (6.9s)   ♪ (se reproduce)
-  [1] ASR  (texto quechua) : pikunawanmi qayna p'unchay chaqraykichispi llank'arqanchis
-  [2] MT   (texto español) : con quienes trabajamos en el día en que os llamamos
-  [3] TTS  (audio español) : outputs_tts/cascada_01_salida_es.wav (4.0s)   ♪ (se reproduce)
+ENTRADA  audio quechua : common_voice_qxp_42872225.wav (5.1s)   ♪ (se reproduce)
+  [1] ASR  (texto quechua) : ipayqa uman na naywanmi unrocan
+  [2] MT   (texto español) : mi cabeza no está enferma
+  [3] TTS  (audio español) : outputs_tts/cascada_01_salida_es.wav (3.0s)   ♪ (se reproduce)
+  (referencia humana       : Ipayqa uma nanaywanmi unqushan = 'su tía está enferma con dolor de cabeza')
 ```
+
+> **Nota honesta para el jurado:** es la **línea base nativa sin afinar** (falta la GPU robusta para el *fine-tuning*). Por eso el WER es alto (~78 % en estas frases clínicas) y aquí el sentido se invierte: justo la brecha que la tesis corrige afinando cada pieza sobre el corpus clínico `quz`.
 
 ---
 

@@ -1,18 +1,14 @@
 """
-demo_pipeline_mms.py — Demostracion de 5 minutos (v2, MMS): DATASET LIMPIO -> MODELO.
+demo_pipeline_mms.py — Demostracion del ASR en quechua (MMS): DATASET LIMPIO -> MODELO.
 
-Igual que demo_pipeline.py, pero el modelo de IA es **Meta MMS** en vez de
-Whisper-tiny. La diferencia clave que se demuestra en clase:
-
-  Whisper NO trae quechua  ->  en la demo v1 se usa el token de espanol como proxy.
-  MMS SI trae quechua       ->  facebook/mms-1b-all incluye un adaptador de quechua
-                                sur ENTRENADO POR META (p. ej. 'quz' Cusco-Collao,
-                                el dialecto objetivo de la tesis). Transcribe quechua
-                                SIN que nosotros entrenemos nada.
+El modelo de IA es **Meta MMS** (facebook/mms-1b-all), que SI incluye quechua:
+trae un adaptador de quechua sur ENTRENADO POR META (p. ej. 'quz' Cusco-Collao,
+el dialecto objetivo de la tesis), por lo que transcribe quechua SIN que nosotros
+entrenemos nada.
 
 Por eso esta demo NO entrena: carga MMS, activa su adaptador de quechua nativo y
 transcribe audios reales del dataset. Corre en CPU (solo inferencia) y cabe de
-sobra en una laptop. Es el demostrador de por que la tesis migra a MMS en su v2.
+sobra en una laptop. Es el componente ASR del pipeline en cascada de la tesis.
 
   [1] DATASET LIMPIO : de que corpus se parte y como quedo tras la limpieza
   [2] PUENTE         : como el dataset limpio alimenta al modelo (metadata.csv)
@@ -237,7 +233,7 @@ def parte3_modelo(meta_path):
 
 
 def main():
-    print("DEMOSTRACION v2 (MMS)  —  Dataset limpio y su aplicacion en el modelo de IA")
+    print("DEMOSTRACION ASR (MMS)  —  Dataset limpio y su aplicacion en el modelo de IA")
     parte1_dataset()
     meta = parte2_puente()
     wers = None
@@ -246,9 +242,8 @@ def main():
 
     titulo("CIERRE")
     print("  Modelo: Meta MMS (facebook/mms-1b-all) con adaptador de quechua NATIVO.")
-    print("  A diferencia de la demo v1 (Whisper-tiny con token de espanol como proxy),")
     print("  MMS YA conoce la fonologia quechua: transcribe sin que entrenemos nada.")
-    print("  En la tesis, la v2 AFINA el adaptador sobre el corpus de salud (2_train_mms.py)")
+    print("  En la tesis, se AFINA el adaptador sobre el corpus de salud (2_train_mms.py)")
     print("  en una GPU robusta; hoy mostramos la base nativa corriendo 100% local en CPU.")
     print(LINEA)
 

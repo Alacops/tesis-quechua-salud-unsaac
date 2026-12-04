@@ -1,13 +1,11 @@
 """
-2_train_mms.py — Fine-tuning de ASR quechua con Meta MMS (v2 de la tesis).
+2_train_mms.py — Fine-tuning de ASR quechua con Meta MMS.
 
-SEGUNDA VERSION del reconocedor de voz. A diferencia de 2_train.py (Whisper-tiny,
-pensado para la DEMO con tope de 5 GB de VRAM), esta version usa el modelo
-multilingue **MMS** de Meta, que SI incluye el quechua de forma nativa, y esta
-pensada para una maquina con GPU ROBUSTA (sin tope artificial de memoria).
+Afina el reconocedor de voz del pipeline usando el modelo multilingue **MMS** de
+Meta, que SI incluye el quechua de forma nativa. Esta pensado para una maquina con
+GPU ROBUSTA (sin tope artificial de memoria).
 
 Por que MMS para la tesis:
-  - Whisper NO soporta quechua: 2_train.py usa el token de espanol como proxy.
   - MMS (facebook/mms-1b-all) esta entrenado en 1100+ idiomas e incluye variantes
     de quechua sur (p. ej. 'quz' Cusco-Collao, hermana de 'qxp' Puno). Partimos de
     una representacion que YA conoce la fonologia quechua -> mejor WER.
@@ -19,8 +17,7 @@ Estrategia (recomendacion oficial de Meta/HF para MMS):
   - El vocabulario (tokenizer CTC) se construye a partir de las transcripciones del
     corpus, preservando la glotalizacion fonemica del quechua (p' t' ch' k' q').
 
-Lee los datos desde ./data/metadata.csv (igual que 2_train.py) y exporta a
-./outputs_mms/ para NO pisar el modelo de la demo (./outputs/).
+Lee los datos desde ./data/metadata.csv y exporta a ./outputs_mms/.
 
 Uso (en la maquina con GPU):
     python3 2_train_mms.py
