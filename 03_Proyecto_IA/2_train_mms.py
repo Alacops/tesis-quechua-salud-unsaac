@@ -95,7 +95,9 @@ def cargar_dataframe():
     if not {"audio_path", "text"}.issubset(df.columns):
         raise ValueError("metadata.csv debe tener las columnas: audio_path,text")
 
-    df["audio"] = df["audio_path"].apply(lambda p: str((base / p).resolve()))
+    # Sin resolve(): si la ruta ya es absoluta (caso nube), se usa tal cual; resolver
+    # cada ruta en el mount FUSE de Kaggle sobre miles de archivos es lentisimo.
+    df["audio"] = df["audio_path"].apply(lambda p: p if os.path.isabs(p) else str(base / p))
     df = df[["audio", "text"]]
     if MAX_TRAIN_SAMPLES > 0:
         df = df.head(MAX_TRAIN_SAMPLES)

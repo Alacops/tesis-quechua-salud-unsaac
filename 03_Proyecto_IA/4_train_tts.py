@@ -72,7 +72,8 @@ def preparar_dataset():
     meta = metas[0]
     base = meta.parent
     df = pd.read_csv(meta)
-    df["audio"] = df["audio_path"].apply(lambda p: str((base / p).resolve()))
+    # Sin resolve() (ver 2_train_mms.py): rutas absolutas se usan tal cual.
+    df["audio"] = df["audio_path"].apply(lambda p: p if os.path.isabs(p) else str(base / p))
     df = df[["audio", "text"]].rename(columns={"text": "text"})
 
     ds = Dataset.from_pandas(df, preserve_index=False)

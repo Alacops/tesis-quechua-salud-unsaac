@@ -79,13 +79,17 @@ def main():
     if text_col not in df.columns or "path" not in df.columns:
         raise ValueError("El CSV debe tener columnas 'path' y texto ('sentence_norm' o 'sentence').")
 
-    # Resuelve cada nombre de clip a su ruta absoluta y descarta los ausentes.
+    # Construye la ruta absoluta SIN resolve() y verifica con UNA sola lectura del
+    # directorio. En el mount de Kaggle (FUSE) hacer resolve()/exists() archivo por
+    # archivo sobre ~13k clips tarda MINUTOS; esto lo deja en segundos.
     df = df[["path", text_col]].dropna().rename(columns={text_col: "text"})
-    df["audio_path"] = df["path"].apply(lambda p: str((clips / p).resolve()))
-    existe = df["audio_path"].apply(lambda p: Path(p).exists())
+    df["audio_path"] = str(clips) + "/" + df["path"].astype(str)
+    print(f"  leyendo el listado de {clips} ...", flush=True)
+    disponibles = set(os.listdir(clips))
+    existe = df["path"].isin(disponibles)
     faltan = int((~existe).sum())
     if faltan:
-        print(f"  AVISO: {faltan} clips no se encontraron en {clips} y se omiten.")
+        print(f"  AVISO: {faltan} clips no estan en la carpeta y se omiten.")
     df = df[existe]
 
     df = df[df["text"].astype(str).str.strip() != ""]
