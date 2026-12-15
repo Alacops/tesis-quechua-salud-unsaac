@@ -53,7 +53,10 @@ SAMPLING_RATE = 16000
 
 MAX_TRAIN_SAMPLES = int(os.environ.get("MAX_TRAIN_SAMPLES", "0"))  # 0 = usar todos
 NUM_EPOCHS = float(os.environ.get("NUM_EPOCHS", "4"))
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "16"))
+# MMS-1B es grande: en una T4 (15 GB) el lote 16 agota la VRAM. Lote 4 + acumulacion 4
+# da un lote EFECTIVO de 16 sin OOM. En A100/L4 puedes subir BATCH_SIZE y bajar GRAD_ACCUM.
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "4"))
+GRAD_ACCUM = int(os.environ.get("GRAD_ACCUM", "4"))
 LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "1e-3"))
 EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
 
@@ -267,7 +270,7 @@ def main():
         output_dir=str(OUTPUT_DIR / "checkpoints"),
         per_device_train_batch_size=BATCH_SIZE,
         per_device_eval_batch_size=max(1, BATCH_SIZE // 2),
-        gradient_accumulation_steps=1,
+        gradient_accumulation_steps=GRAD_ACCUM,
         learning_rate=LEARNING_RATE,
         warmup_steps=100,
         num_train_epochs=NUM_EPOCHS,
