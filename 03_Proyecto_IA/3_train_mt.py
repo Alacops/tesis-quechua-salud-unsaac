@@ -66,7 +66,8 @@ def configurar_dispositivo():
     """Detecta GPU/CPU y la precision optima (bf16 en A100/L4; fp16 en T4)."""
     if torch.cuda.is_available():
         total_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
-        bf16_ok = torch.cuda.is_bf16_supported()
+        # bf16 nativo solo en compute capability >= 8 (A100/L4); la T4 lo emula (lento).
+        bf16_ok = torch.cuda.get_device_capability()[0] >= 8
         precision = "bf16" if bf16_ok else "fp16"
         print(f"GPU: {torch.cuda.get_device_name(0)} ({total_gb:.1f} GB) — precision {precision}")
         return "cuda", (not bf16_ok), bf16_ok
