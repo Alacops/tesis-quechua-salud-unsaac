@@ -63,13 +63,15 @@ EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
 
 
 def configurar_dispositivo():
-    """Detecta GPU/CPU. Esta version esta pensada para GPU (sin tope de VRAM)."""
+    """Detecta GPU/CPU y la precision optima (bf16 en A100/L4; fp16 en T4)."""
     if torch.cuda.is_available():
         total_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
-        print(f"GPU detectada: {torch.cuda.get_device_name(0)} ({total_gb:.1f} GB)")
-        return "cuda", True
+        bf16_ok = torch.cuda.is_bf16_supported()
+        precision = "bf16" if bf16_ok else "fp16"
+        print(f"GPU: {torch.cuda.get_device_name(0)} ({total_gb:.1f} GB) — precision {precision}")
+        return "cuda", (not bf16_ok), bf16_ok
     print("Sin GPU: se entrena en CPU (lento para NLLB; este script es para GPU).")
-    return "cpu", False
+    return "cpu", False, False
 
 
 def cargar_pares():
@@ -111,22 +113,37 @@ def main():
     )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    device, usar_fp16 = configurar_dispositivo()
+    device, usar_fp16, usar_bf16 = configurar_dispositivo()
 
-    # ----- Datos: se construyen ejemplos en AMBOS sentidos (bidireccional) -----
+    # ----- Datos -----
+    # Se PARTE primero por PAR (no por ejemplo) para que una misma frase no quede a la
+    # vez en train y eval (anti-fuga). El TRAIN es bidireccional (es<->qu); la EVAL se
+    # mide SOLO en qu->es, la direccion clinica que lee el medico. Asi el BLEU es
+    # honesto: al generar en una sola direccion se puede forzar el idioma destino
+    # (forced_bos) y no mezclar lenguas en la metrica.
     df = cargar_pares()
     print(f"Pares paralelos: {len(df)}")
+    if 0.0 < EVAL_FRACTION < 0.5 and len(df) > 10:
+        df_split = Dataset.from_pandas(df, preserve_index=False).train_test_split(
+            test_size=EVAL_FRACTION, seed=42
+        )
+        df_train = df_split["train"].to_pandas()
+        df_eval = df_split["test"].to_pandas()
+    else:
+        df_train, df_eval = df, None
+
     ejemplos = []
-    for _, r in df.iterrows():
+    for _, r in df_train.iterrows():
         ejemplos.append({"src": r["es"], "tgt": r["qu"], "src_lang": ESPANOL, "tgt_lang": QUECHUA})
         ejemplos.append({"src": r["qu"], "tgt": r["es"], "src_lang": QUECHUA, "tgt_lang": ESPANOL})
-    ds = Dataset.from_list(ejemplos)
-    if 0.0 < EVAL_FRACTION < 0.5 and len(ds) > 10:
-        split = ds.train_test_split(test_size=EVAL_FRACTION, seed=42)
-        ds_train, ds_eval = split["train"], split["test"]
-    else:
-        ds_train, ds_eval = ds, None
-    print(f"Ejemplos (bidireccional)  train: {len(ds_train)}  |  eval: {len(ds_eval) if ds_eval else 0}")
+    ds_train = Dataset.from_list(ejemplos)
+
+    ds_eval = None
+    if df_eval is not None:
+        eval_rows = [{"src": r["qu"], "tgt": r["es"], "src_lang": QUECHUA, "tgt_lang": ESPANOL}
+                     for _, r in df_eval.iterrows()]
+        ds_eval = Dataset.from_list(eval_rows)
+    print(f"Train (bidireccional): {len(ds_train)}  |  Eval (qu->es): {len(ds_eval) if ds_eval else 0}")
 
     # ----- Tokenizador y modelo -----
     print(f"Cargando modelo base {MODEL_NAME} ...")
@@ -154,6 +171,11 @@ def main():
                               desc="Tokenizando (eval)")
 
     collator = DataCollatorForSeq2Seq(tokenizer, model=model)
+
+    # La eval es qu->es: forzamos el token de idioma destino (espanol) al generar,
+    # de lo contrario NLLB puede generar en otra lengua y el BLEU seria falso.
+    id_espanol = tokenizer.convert_tokens_to_ids(ESPANOL)
+    model.generation_config.forced_bos_token_id = id_espanol
 
     # ----- Metricas: BLEU y chrF (sacrebleu) -----
     try:
@@ -190,11 +212,16 @@ def main():
         num_train_epochs=NUM_EPOCHS,
         weight_decay=0.01,
         fp16=usar_fp16,
+        bf16=usar_bf16,
+        dataloader_num_workers=max(1, min(4, (os.cpu_count() or 2))),
         predict_with_generate=True,
         generation_max_length=MAX_LEN,
         eval_strategy="epoch" if ds_eval is not None else "no",
         save_strategy="epoch",
-        save_total_limit=2,
+        save_total_limit=1,
+        load_best_model_at_end=ds_eval is not None,
+        metric_for_best_model="bleu",
+        greater_is_better=True,
         logging_steps=25,
         report_to=[],
     )

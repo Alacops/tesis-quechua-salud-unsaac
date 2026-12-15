@@ -63,13 +63,20 @@ CHARS_A_IGNORAR = r"[\,\?\.\!\-\;\:\"\“\”\%\‘\”\�\(\)\¿\¡]"
 
 
 def configurar_dispositivo():
-    """Detecta GPU/CPU. Esta version NO impone tope de VRAM (GPU robusta)."""
+    """Detecta GPU/CPU y la precision optima.
+
+    Devuelve (device, usar_fp16, usar_bf16):
+      - T4 (Colab/Kaggle gratis) NO soporta bf16 -> fp16.
+      - A100/L4 (Colab Pro) SI -> bf16 (mas estable, sin overflow de loss).
+    """
     if torch.cuda.is_available():
         total_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
-        print(f"GPU detectada: {torch.cuda.get_device_name(0)} ({total_gb:.1f} GB) — sin tope de VRAM")
-        return "cuda", True
+        bf16_ok = torch.cuda.is_bf16_supported()
+        precision = "bf16" if bf16_ok else "fp16"
+        print(f"GPU: {torch.cuda.get_device_name(0)} ({total_gb:.1f} GB) — precision {precision}")
+        return "cuda", (not bf16_ok), bf16_ok
     print("Sin GPU: se entrena en CPU (muy lento para MMS-1B; pensado para GPU).")
-    return "cpu", False
+    return "cpu", False, False
 
 
 def cargar_dataframe():
@@ -123,7 +130,6 @@ def main():
 
     import evaluate
     import librosa
-    import numpy as np
     from datasets import Dataset
     from transformers import (
         Trainer,
@@ -135,7 +141,9 @@ def main():
     )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    device, usar_fp16 = configurar_dispositivo()
+    device, usar_fp16, usar_bf16 = configurar_dispositivo()
+    # En la nube suele haber varios vCPU: paraleliza la extraccion de features.
+    num_proc = max(1, min(4, (os.cpu_count() or 2)))
 
     # ----- Datos y normalizacion -----
     df = cargar_dataframe()
@@ -183,9 +191,11 @@ def main():
         batch["labels"] = processor(text=batch["text"]).input_ids
         return batch
 
-    ds_train = ds_train.map(preparar, remove_columns=ds_train.column_names, desc="Features (train)")
+    ds_train = ds_train.map(preparar, remove_columns=ds_train.column_names,
+                            num_proc=num_proc, desc="Features (train)")
     if ds_eval is not None:
-        ds_eval = ds_eval.map(preparar, remove_columns=ds_eval.column_names, desc="Features (eval)")
+        ds_eval = ds_eval.map(preparar, remove_columns=ds_eval.column_names,
+                              num_proc=num_proc, desc="Features (eval)")
 
     # ----- Collator CTC -----
     @dataclass
@@ -211,9 +221,14 @@ def main():
     # ----- Metrica WER -----
     wer_metric = evaluate.load("wer")
 
+    def preprocess_logits_for_metrics(logits, labels):
+        # CLAVE para la nube: hace el argmax EN GPU, asi el Trainer solo acumula los
+        # ids (N, T) y no los logits completos (N, T, vocab). Sin esto, evaluar mas
+        # de ~400 ejemplos agota la RAM/VRAM de un T4 (OOM).
+        return logits.argmax(dim=-1)
+
     def compute_metrics(pred):
-        pred_logits = pred.predictions
-        pred_ids = np.argmax(pred_logits, axis=-1)
+        pred_ids = pred.predictions
         pred.label_ids[pred.label_ids == -100] = processor.tokenizer.pad_token_id
         pred_str = processor.batch_decode(pred_ids)
         label_str = processor.batch_decode(pred.label_ids, group_tokens=False)
@@ -247,15 +262,22 @@ def main():
     args = TrainingArguments(
         output_dir=str(OUTPUT_DIR / "checkpoints"),
         per_device_train_batch_size=BATCH_SIZE,
+        per_device_eval_batch_size=max(1, BATCH_SIZE // 2),
         gradient_accumulation_steps=1,
         learning_rate=LEARNING_RATE,
         warmup_steps=100,
         num_train_epochs=NUM_EPOCHS,
         fp16=usar_fp16,
+        bf16=usar_bf16,
         group_by_length=True,         # agrupa por duracion: lotes mas eficientes
+        dataloader_num_workers=num_proc,
         eval_strategy="epoch" if ds_eval is not None else "no",
+        eval_accumulation_steps=10,   # mueve predicciones a CPU por tandas (menos VRAM)
         save_strategy="epoch",
-        save_total_limit=2,
+        save_total_limit=1,           # 1 checkpoint: evita llenar el disco de la nube
+        load_best_model_at_end=ds_eval is not None,
+        metric_for_best_model="wer",
+        greater_is_better=False,      # menor WER es mejor
         logging_steps=25,
         report_to=[],
         remove_unused_columns=False,
@@ -268,6 +290,7 @@ def main():
         eval_dataset=ds_eval,
         data_collator=collator,
         compute_metrics=compute_metrics if ds_eval is not None else None,
+        preprocess_logits_for_metrics=preprocess_logits_for_metrics if ds_eval is not None else None,
         processing_class=processor,
     )
 

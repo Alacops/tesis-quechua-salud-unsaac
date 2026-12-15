@@ -80,6 +80,23 @@ cascada. La tesis los reduce afinando cada pieza sobre datos del dominio:
 > técnicas de bajo consumo de memoria (LoRA/PEFT). Mientras esa etapa esté pendiente,
 > los resultados mostrados corresponden a la **línea base nativa** en CPU.
 
+### Entrenamiento en la nube (Kaggle / Colab)
+
+Todo el flujo está en el notebook [`entrenamiento_nube.ipynb`](entrenamiento_nube.ipynb)
+(Kaggle recomendado: 30 h/semana de GPU). Pasos y utilidades nuevas:
+
+| Archivo | Función |
+|---|---|
+| `requirements_cloud.txt` | Dependencias que **no reinstalan torch** (usan el CUDA preinstalado) |
+| `build_asr_metadata.py` | Escala `data/metadata.csv` de 400 → ~17k ejemplos de salud |
+| `build_parallel.py` | Genera `data/parallel_es_qu.csv` (AmericasNLP quy-spa + clínico propio) |
+| `entrenamiento_nube.ipynb` | Orquesta las 3 fases con la precisión (bf16/fp16) autodetectada |
+
+Los corpus públicos usados (citables): **AmericasNLP 2021** (quy-spa, base del traductor)
+y **FLORES+** `quy_Latn` (benchmark de BLEU, opcional con `--flores`). El corpus clínico
+`quz` propio (`data/clinico_es_qu.csv`) es el aporte de la tesis y se fusiona con prioridad
+de dominio.
+
 ## Datos
 
 Subconjunto `validated` de **Mozilla Common Voice 27.0**, variedad quechua sureño
