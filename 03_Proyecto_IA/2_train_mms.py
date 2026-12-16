@@ -152,8 +152,10 @@ def main():
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     device, usar_fp16, usar_bf16 = configurar_dispositivo()
-    # En la nube suele haber varios vCPU: paraleliza la extraccion de features.
-    num_proc = max(1, min(4, (os.cpu_count() or 2)))
+    # num_proc=1 por defecto: el multiprocessing de .map CRASHEA en algunos contenedores
+    # de Kaggle ("BufferError: ... object cannot be re-sized" al serializar entre procesos).
+    # Es mas lento pero FIABLE. Subelo con NUM_PROC=4 solo si tu entorno lo tolera.
+    num_proc = int(os.environ.get("NUM_PROC", "1"))
 
     # ----- Datos y normalizacion -----
     df = cargar_dataframe()
@@ -206,16 +208,26 @@ def main():
 
     # ----- Preparacion de features (audio -> input_values ; texto -> labels) -----
     def preparar(batch):
-        array, _ = librosa.load(batch["audio"], sr=SAMPLING_RATE, mono=True)
-        batch["input_values"] = processor(array, sampling_rate=SAMPLING_RATE).input_values[0]
-        batch["labels"] = processor(text=batch["text"]).input_ids
+        # Robusto: si un mp3 esta corrupto o no se puede leer, se marca vacio y se
+        # filtra despues (un solo audio malo no debe tumbar toda la corrida).
+        try:
+            array, _ = librosa.load(batch["audio"], sr=SAMPLING_RATE, mono=True)
+            batch["input_values"] = processor(array, sampling_rate=SAMPLING_RATE).input_values[0]
+            batch["labels"] = processor(text=batch["text"]).input_ids
+        except Exception as e:
+            print(f"  [aviso] audio omitido ({batch['audio']}): {e}")
+            batch["input_values"] = []
+            batch["labels"] = []
         return batch
 
     ds_train = ds_train.map(preparar, remove_columns=ds_train.column_names,
                             num_proc=num_proc, desc="Features (train)")
+    ds_train = ds_train.filter(lambda x: len(x["input_values"]) > 0)
     if ds_eval is not None:
         ds_eval = ds_eval.map(preparar, remove_columns=ds_eval.column_names,
                               num_proc=num_proc, desc="Features (eval)")
+        ds_eval = ds_eval.filter(lambda x: len(x["input_values"]) > 0)
+    print(f"Tras extraer features -> Train: {len(ds_train)}  |  Eval: {len(ds_eval) if ds_eval else 0}")
 
     # ----- Collator CTC -----
     @dataclass
