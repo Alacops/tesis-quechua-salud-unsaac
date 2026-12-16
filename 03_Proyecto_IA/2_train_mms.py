@@ -152,10 +152,9 @@ def main():
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     device, usar_fp16, usar_bf16 = configurar_dispositivo()
-    # num_proc=1 por defecto: el multiprocessing de .map CRASHEA en algunos contenedores
-    # de Kaggle ("BufferError: ... object cannot be re-sized" al serializar entre procesos).
-    # Es mas lento pero FIABLE. Subelo con NUM_PROC=4 solo si tu entorno lo tolera.
-    num_proc = int(os.environ.get("NUM_PROC", "1"))
+    # Workers del DataLoader. 0 = sin multiprocessing (maxima fiabilidad). Las features
+    # se extraen on-the-fly en el collator, asi que 0 apenas afecta la velocidad.
+    dl_workers = int(os.environ.get("DL_WORKERS", "0"))
 
     # ----- Datos y normalizacion -----
     df = cargar_dataframe()
@@ -206,38 +205,33 @@ def main():
     )
     processor = Wav2Vec2Processor(feature_extractor=feature_extractor, tokenizer=tokenizer)
 
-    # ----- Preparacion de features (audio -> input_values ; texto -> labels) -----
-    def preparar(batch):
-        # Robusto: si un mp3 esta corrupto o no se puede leer, se marca vacio y se
-        # filtra despues (un solo audio malo no debe tumbar toda la corrida).
-        try:
-            array, _ = librosa.load(batch["audio"], sr=SAMPLING_RATE, mono=True)
-            batch["input_values"] = processor(array, sampling_rate=SAMPLING_RATE).input_values[0]
-            batch["labels"] = processor(text=batch["text"]).input_ids
-        except Exception as e:
-            print(f"  [aviso] audio omitido ({batch['audio']}): {e}")
-            batch["input_values"] = []
-            batch["labels"] = []
-        return batch
+    # ----- Features ON-THE-FLY (en el collator, NO con datasets.map) -----
+    # Por que: datasets.map escribiendo los arrays de audio a Arrow CRASHEA en algunos
+    # contenedores de Kaggle ("BufferError: object cannot be re-sized", bug de pyarrow),
+    # tanto con num_proc>1 como =1. Extraer el audio -> input_values dentro del collator,
+    # lote a lote, evita por completo esa ruta de Arrow (y ahorra RAM/disco). Los datasets
+    # quedan como {audio (ruta), text}; el collator hace librosa.load + processor al vuelo.
 
-    ds_train = ds_train.map(preparar, remove_columns=ds_train.column_names,
-                            num_proc=num_proc, desc="Features (train)")
-    ds_train = ds_train.filter(lambda x: len(x["input_values"]) > 0)
-    if ds_eval is not None:
-        ds_eval = ds_eval.map(preparar, remove_columns=ds_eval.column_names,
-                              num_proc=num_proc, desc="Features (eval)")
-        ds_eval = ds_eval.filter(lambda x: len(x["input_values"]) > 0)
-    print(f"Tras extraer features -> Train: {len(ds_train)}  |  Eval: {len(ds_eval) if ds_eval else 0}")
-
-    # ----- Collator CTC -----
+    # ----- Collator CTC (carga y featuriza el audio de cada lote) -----
     @dataclass
     class DataCollatorCTCWithPadding:
         processor: Any
+        sampling_rate: int = SAMPLING_RATE
         padding: Union[bool, str] = True
 
         def __call__(self, features: List[Dict[str, Any]]) -> Dict[str, torch.Tensor]:
-            input_features = [{"input_values": f["input_values"]} for f in features]
-            label_features = [{"input_ids": f["labels"]} for f in features]
+            import librosa
+            input_features, label_features = [], []
+            for f in features:
+                try:
+                    array, _ = librosa.load(f["audio"], sr=self.sampling_rate, mono=True)
+                except Exception as e:
+                    print(f"  [aviso] audio omitido ({f['audio']}): {e}")
+                    continue  # un mp3 corrupto no debe tumbar el lote
+                input_features.append(
+                    {"input_values": self.processor(array, sampling_rate=self.sampling_rate).input_values[0]}
+                )
+                label_features.append({"input_ids": self.processor(text=f["text"]).input_ids})
             batch = self.processor.pad(input_features, padding=self.padding, return_tensors="pt")
             labels_batch = self.processor.pad(
                 labels=label_features, padding=self.padding, return_tensors="pt"
@@ -301,8 +295,8 @@ def main():
         num_train_epochs=NUM_EPOCHS,
         fp16=usar_fp16,
         bf16=usar_bf16,
-        group_by_length=True,         # agrupa por duracion: lotes mas eficientes
-        dataloader_num_workers=num_proc,
+        group_by_length=False,        # sin precomputar longitudes (features on-the-fly)
+        dataloader_num_workers=dl_workers,
         eval_strategy="epoch" if ds_eval is not None else "no",
         eval_accumulation_steps=10,   # mueve predicciones a CPU por tandas (menos VRAM)
         save_strategy="epoch",
