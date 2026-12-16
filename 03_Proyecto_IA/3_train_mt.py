@@ -60,6 +60,11 @@ NUM_EPOCHS = float(os.environ.get("NUM_EPOCHS", "3"))
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "8"))
 LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "2e-5"))
 EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
+# Para corpus GRANDE: limita el tamaño del eval (para generar rapido) y evalua por
+# PASOS en vez de por epoca, para cazar el pico de BLEU antes del sobreajuste (el MT
+# satura pronto). 0 = comportamiento clasico (eval por epoca, sin tope).
+EVAL_MAX = int(os.environ.get("EVAL_MAX", "0"))
+EVAL_STEPS = int(os.environ.get("EVAL_STEPS", "0"))
 
 
 def configurar_dispositivo():
@@ -133,6 +138,11 @@ def main():
     else:
         df_train, df_eval = df, None
 
+    # Con corpus grande, el eval completo (0.1) es enorme y generar el BLEU seria lentisimo.
+    if df_eval is not None and EVAL_MAX > 0 and len(df_eval) > EVAL_MAX:
+        df_eval = df_eval.head(EVAL_MAX)
+        print(f"Eval limitado a {len(df_eval)} pares (EVAL_MAX) para generar rapido.")
+
     ejemplos = []
     for _, r in df_train.iterrows():
         ejemplos.append({"src": r["es"], "tgt": r["qu"], "src_lang": ESPANOL, "tgt_lang": QUECHUA})
@@ -203,6 +213,10 @@ def main():
         return {"bleu": round(bleu["score"], 2), "chrf": round(chrf["score"], 2)}
 
     # ----- Argumentos de entrenamiento (GPU robusta) -----
+    # Si EVAL_STEPS>0, se evalua/guarda por PASOS (caza el pico antes del sobreajuste);
+    # si no, por epoca (clasico). load_best_model_at_end se queda con el mejor por BLEU.
+    _eval_cada = EVAL_STEPS if (EVAL_STEPS > 0 and ds_eval is not None) else 0
+    _estrategia = "steps" if _eval_cada > 0 else ("epoch" if ds_eval is not None else "no")
     args = Seq2SeqTrainingArguments(
         output_dir=str(OUTPUT_DIR / "checkpoints"),
         per_device_train_batch_size=BATCH_SIZE,
@@ -217,9 +231,11 @@ def main():
         dataloader_num_workers=max(1, min(4, (os.cpu_count() or 2))),
         predict_with_generate=True,
         generation_max_length=MAX_LEN,
-        eval_strategy="epoch" if ds_eval is not None else "no",
-        save_strategy="epoch",
-        save_total_limit=1,
+        eval_strategy=_estrategia,
+        eval_steps=(_eval_cada or None),
+        save_strategy=("steps" if _eval_cada > 0 else "epoch"),
+        save_steps=(_eval_cada or None),
+        save_total_limit=2,
         load_best_model_at_end=ds_eval is not None,
         metric_for_best_model="bleu",
         greater_is_better=True,
