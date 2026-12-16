@@ -29,6 +29,7 @@ Variables de entorno:
   SPLIT           'train' (def.), 'all', 'test' o 'val' segun split_sentence
   TEXT_COL        columna de texto (def. sentence_norm; fallback sentence)
   MAX             tope de ejemplos (0 = todos)
+  OUT             nombre del CSV de salida (def. metadata.csv; p.ej. metadata_eval.csv)
 """
 
 import os
@@ -97,7 +98,7 @@ def main():
         df = df.head(MAX)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    salida = DATA_DIR / "metadata.csv"
+    salida = DATA_DIR / os.environ.get("OUT", "metadata.csv")
     df[["audio_path", "text"]].to_csv(salida, index=False)
     print(f"\nListo: {len(df)} ejemplos -> {salida.relative_to(PROJECT_DIR)}")
     print("Ahora puedes entrenar el ASR:  python3 2_train_mms.py")

@@ -59,6 +59,9 @@ BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "4"))
 GRAD_ACCUM = int(os.environ.get("GRAD_ACCUM", "4"))
 LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "1e-3"))
 EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
+# Si se da (p.ej. metadata_eval.csv), se usa ESE CSV como held-out FIJO en vez del
+# muestreo aleatorio. Permite medir el WER sobre el split TEST oficial y comparar corridas.
+EVAL_CSV = os.environ.get("EVAL_CSV", "")
 
 # Caracteres que NO se pronuncian y se quitan del texto para construir el vocabulario.
 # OJO: el apostrofo (') se CONSERVA porque marca la glotalizacion fonemica (p' q' ...).
@@ -84,27 +87,27 @@ def configurar_dispositivo():
     return "cpu", False, False
 
 
-def cargar_dataframe():
-    """Carga ./data/metadata.csv como DataFrame con columnas audio (ruta abs) y text."""
+def cargar_dataframe(nombre="metadata.csv", limitar=True):
+    """Carga ./data/<nombre> como DataFrame con columnas audio (ruta abs) y text."""
     import pandas as pd
 
-    candidatos = list(DATA_DIR.rglob("metadata.csv"))
+    candidatos = list(DATA_DIR.rglob(nombre))
     if not candidatos:
         raise FileNotFoundError(
-            "No se encontro ./data/metadata.csv. Ejecuta primero: python3 1_setup_data.py"
+            f"No se encontro ./data/{nombre}. Ejecuta primero build_asr_metadata.py (o 1_setup_data.py)."
         )
     meta_path = candidatos[0]
     base = meta_path.parent
 
     df = pd.read_csv(meta_path)
     if not {"audio_path", "text"}.issubset(df.columns):
-        raise ValueError("metadata.csv debe tener las columnas: audio_path,text")
+        raise ValueError(f"{nombre} debe tener las columnas: audio_path,text")
 
     # Sin resolve(): si la ruta ya es absoluta (caso nube), se usa tal cual; resolver
     # cada ruta en el mount FUSE de Kaggle sobre miles de archivos es lentisimo.
     df["audio"] = df["audio_path"].apply(lambda p: p if os.path.isabs(p) else str(base / p))
     df = df[["audio", "text"]]
-    if MAX_TRAIN_SAMPLES > 0:
+    if limitar and MAX_TRAIN_SAMPLES > 0:
         df = df.head(MAX_TRAIN_SAMPLES)
     return df
 
@@ -158,13 +161,23 @@ def main():
     df = df[df["text"].str.len() > 0].reset_index(drop=True)
     print(f"Ejemplos tras normalizar: {len(df)}")
 
-    # Particion held-out para medir WER de forma honesta (muestreo aleatorio fijo).
-    ds_full = Dataset.from_pandas(df, preserve_index=False)
-    if 0.0 < EVAL_FRACTION < 0.5 and len(ds_full) > 10:
-        split = ds_full.train_test_split(test_size=EVAL_FRACTION, seed=42)
-        ds_train, ds_eval = split["train"], split["test"]
+    # Eval: si EVAL_CSV apunta a un CSV fijo (p.ej. el split TEST oficial), se usa ese
+    # como held-out (comparable entre corridas). Si no, se parte un 10% al azar.
+    if EVAL_CSV:
+        df_eval = cargar_dataframe(EVAL_CSV, limitar=False)
+        df_eval["text"] = df_eval["text"].apply(normalizar_texto)
+        df_eval = df_eval[df_eval["text"].str.len() > 0].reset_index(drop=True)
+        ds_train = Dataset.from_pandas(df, preserve_index=False)
+        ds_eval = Dataset.from_pandas(df_eval, preserve_index=False)
+        print(f"Eval FIJO desde data/{EVAL_CSV}")
     else:
-        ds_train, ds_eval = ds_full, None
+        # Particion held-out aleatoria (muestreo fijo con seed).
+        ds_full = Dataset.from_pandas(df, preserve_index=False)
+        if 0.0 < EVAL_FRACTION < 0.5 and len(ds_full) > 10:
+            split = ds_full.train_test_split(test_size=EVAL_FRACTION, seed=42)
+            ds_train, ds_eval = split["train"], split["test"]
+        else:
+            ds_train, ds_eval = ds_full, None
     print(f"Train: {len(ds_train)}  |  Eval: {len(ds_eval) if ds_eval else 0}")
 
     # ----- Vocabulario y procesador -----
