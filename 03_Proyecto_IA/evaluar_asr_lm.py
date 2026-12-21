@@ -27,6 +27,11 @@ import os
 import re
 from pathlib import Path
 
+# Usamos solo PyTorch: evita que transformers importe su backend Flax/JAX (o TF),
+# que en el contenedor de Kaggle choca con numpy (AttributeError: StringDType).
+os.environ.setdefault("USE_FLAX", "0")
+os.environ.setdefault("USE_TF", "0")
+
 import torch
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -72,15 +77,12 @@ def cargar_eval():
     return df
 
 
-def main():
-    import evaluate
-    import librosa
+def cargar_modelo():
+    """Carga el procesador y el modelo acustico (entrenado o base+adaptador)."""
     from transformers import AutoProcessor, Wav2Vec2ForCTC
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Dispositivo: {device}")
-
-    # ----- Modelo + procesador -----
     if MODEL_DIR:
         print(f"Modelo entrenado: {MODEL_DIR}")
         processor = AutoProcessor.from_pretrained(MODEL_DIR)
@@ -91,11 +93,13 @@ def main():
         processor.tokenizer.set_target_lang(TARGET_LANG)
         model = Wav2Vec2ForCTC.from_pretrained(MODEL_NAME).to(device).eval()
         model.load_adapter(TARGET_LANG)
+    return processor, model, device
 
-    df = cargar_eval()
-    print(f"Ejemplos de evaluacion: {len(df)}")
 
-    # ----- Logits de cada ejemplo (una pasada por el acustico) -----
+def calcular_logits(processor, model, df, device):
+    """Una sola pasada por el acustico: devuelve (refs, logits_list)."""
+    import librosa
+
     refs, logits_list = [], []
     for i, r in enumerate(df.itertuples(index=False), 1):
         array, _ = librosa.load(r.audio, sr=SAMPLING_RATE, mono=True)
@@ -106,7 +110,106 @@ def main():
         refs.append(r.text)
         if i % 200 == 0:
             print(f"  ...{i}/{len(df)} audios procesados")
+    return refs, logits_list
 
+
+def etiquetas_ctc(processor):
+    """Etiquetas = vocab del tokenizer ordenado por id (receta oficial de HF)."""
+    vocab = processor.tokenizer.get_vocab()
+    return [tok for tok, _ in sorted(vocab.items(), key=lambda x: x[1])]
+
+
+def wer_con_lm(processor, labels, logits_list, refs, wer_metric, alpha, beta, beam):
+    """Construye el decodificador KenLM con (alpha,beta) y devuelve el WER."""
+    from pyctcdecode import build_ctcdecoder
+    from transformers import Wav2Vec2ProcessorWithLM
+
+    decoder = build_ctcdecoder(labels, kenlm_model_path=LM_ARPA, alpha=alpha, beta=beta)
+    proc_lm = Wav2Vec2ProcessorWithLM(
+        feature_extractor=processor.feature_extractor,
+        tokenizer=processor.tokenizer,
+        decoder=decoder,
+    )
+    preds = [proc_lm.decode(lg, beam_width=beam).text.strip() for lg in logits_list]
+    wer = 100 * wer_metric.compute(predictions=preds, references=refs)
+    return wer, preds
+
+
+def grid_search():
+    """Barrido de alpha/beta sobre un SUBCONJUNTO del test (reusa los logits).
+
+    Objetivo: hallar rapido el mejor punto de operacion del LM antes de decidir si
+    aporta o no. Activado con GRID_ALPHAS (p. ej. "0,0.2,0.5,1.0"). Usa GRID_N audios
+    (def. 300) para que el barrido cueste pocos minutos de GPU.
+    """
+    import evaluate
+
+    if not (LM_ARPA and Path(LM_ARPA).exists()):
+        raise FileNotFoundError(f"LM_ARPA no existe: {LM_ARPA}. Construye primero lm.arpa.")
+
+    alphas = [float(x) for x in os.environ.get("GRID_ALPHAS", "0,0.2,0.5,1.0").split(",")]
+    betas = [float(x) for x in os.environ.get("GRID_BETAS", "0,0.5,1.0").split(",")]
+    grid_n = int(os.environ.get("GRID_N", "300"))
+
+    processor, model, device = cargar_modelo()
+    df = cargar_eval()
+    if 0 < grid_n < len(df):
+        df = df.iloc[:grid_n].reset_index(drop=True)
+    print(f"Barrido sobre {len(df)} audios (de {grid_n} pedidos).")
+
+    refs, logits_list = calcular_logits(processor, model, df, device)
+    labels = etiquetas_ctc(processor)
+    wer_metric = evaluate.load("wer")
+
+    # Base voraz sobre el MISMO subconjunto (para comparar justo).
+    pred_greedy = [processor.batch_decode(
+        torch.tensor(lg.argmax(axis=-1)).unsqueeze(0))[0].strip() for lg in logits_list]
+    wer_greedy = 100 * wer_metric.compute(predictions=pred_greedy, references=refs)
+    print(f"\n>>> WER VORAZ (subconjunto): {wer_greedy:.2f} %\n")
+
+    print(f"{'alpha':>6} {'beta':>6} {'WER%':>8} {'vs voraz':>10}")
+    print("-" * 34)
+    tabla = []
+    for a in alphas:
+        for b in betas:
+            wer, _ = wer_con_lm(processor, labels, logits_list, refs, wer_metric, a, b, BEAM)
+            delta = wer_greedy - wer  # positivo = el LM MEJORA
+            tabla.append({"alpha": a, "beta": b, "wer": round(wer, 2),
+                          "mejora": round(delta, 2)})
+            print(f"{a:>6} {b:>6} {wer:>8.2f} {delta:>+9.2f}")
+
+    tabla.sort(key=lambda d: d["wer"])
+    mejor = tabla[0]
+    print("\n" + "=" * 46)
+    print(f"MEJOR: alpha={mejor['alpha']}, beta={mejor['beta']} -> WER {mejor['wer']:.2f} %")
+    if mejor["wer"] < wer_greedy:
+        print(f"  El LM MEJORA el voraz en {wer_greedy - mejor['wer']:.2f} puntos.")
+        print(f"  Siguiente paso: confirma en el test COMPLETO con "
+              f"ALPHA={mejor['alpha']} BETA={mejor['beta']} (sin GRID_ALPHAS).")
+    else:
+        print(f"  Ninguna combinacion baja del voraz ({wer_greedy:.2f} %).")
+        print("  Hallazgo valido: el n-grama NO aporta; el punto de operacion es la "
+              "decodificacion voraz.")
+    print("=" * 46)
+
+    salida = (Path(MODEL_DIR) if MODEL_DIR and Path(MODEL_DIR).is_dir() else DATA_DIR) / "grid_lm.json"
+    res = {"wer_greedy_subconjunto": round(wer_greedy, 2), "grid_n": len(df),
+           "beam": BEAM, "resultados": tabla, "mejor": mejor}
+    try:
+        with open(salida, "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=2, ensure_ascii=False)
+        print(f"Barrido guardado en: {salida}")
+    except Exception as e:
+        print(f"(no se pudo guardar grid_lm.json: {e})")
+
+
+def main():
+    import evaluate
+
+    processor, model, device = cargar_modelo()
+    df = cargar_eval()
+    print(f"Ejemplos de evaluacion: {len(df)}")
+    refs, logits_list = calcular_logits(processor, model, df, device)
     wer_metric = evaluate.load("wer")
 
     # ----- 1) WER VORAZ (greedy argmax) -----
@@ -126,20 +229,9 @@ def main():
 
     # ----- 2) WER con LM (KenLM + pyctcdecode) -----
     if LM_ARPA and Path(LM_ARPA).exists():
-        from pyctcdecode import build_ctcdecoder
-        from transformers import Wav2Vec2ProcessorWithLM
-
-        # Etiquetas = vocab del tokenizer ordenado por id (receta oficial de HF).
-        vocab = processor.tokenizer.get_vocab()
-        labels = [tok for tok, _ in sorted(vocab.items(), key=lambda x: x[1])]
-        decoder = build_ctcdecoder(labels, kenlm_model_path=LM_ARPA, alpha=ALPHA, beta=BETA)
-        proc_lm = Wav2Vec2ProcessorWithLM(
-            feature_extractor=processor.feature_extractor,
-            tokenizer=processor.tokenizer,
-            decoder=decoder,
-        )
-        pred_lm = [proc_lm.decode(lg, beam_width=BEAM).text.strip() for lg in logits_list]
-        wer_lm = 100 * wer_metric.compute(predictions=pred_lm, references=refs)
+        labels = etiquetas_ctc(processor)
+        wer_lm, pred_lm = wer_con_lm(
+            processor, labels, logits_list, refs, wer_metric, ALPHA, BETA, BEAM)
         print(f">>> WER con LM (KenLM): {wer_lm:.2f} %   (alpha={ALPHA}, beta={BETA}, beam={BEAM})")
         print(f">>> MEJORA: {wer_greedy - wer_lm:+.2f} puntos de WER")
         resultado.update({
@@ -168,4 +260,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Si se define GRID_ALPHAS, se hace el barrido de alpha/beta sobre un subconjunto;
+    # si no, la evaluacion normal (voraz vs LM con ALPHA/BETA fijos).
+    if os.environ.get("GRID_ALPHAS"):
+        grid_search()
+    else:
+        main()
