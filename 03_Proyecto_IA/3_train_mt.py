@@ -31,7 +31,11 @@ Variables de entorno opcionales:
     MAX_TRAIN_SAMPLES tope de pares (0=todos) (def. 0)
     NUM_EPOCHS        epocas               (def. 3)
     BATCH_SIZE        lote por dispositivo (def. 8)
+    GRAD_ACCUM        acumulacion de grad. (def. 1; batch efectivo = BATCH_SIZE*GRAD_ACCUM)
     LEARNING_RATE     tasa de aprendizaje  (def. 2e-5)
+    LABEL_SMOOTHING   suavizado de etiquetas (def. 0.0; 0.1 regulariza contra el sobreajuste)
+    METRIC_BEST       metrica del mejor ckpt (def. bleu; opcion: chrf)
+    NUM_BEAMS         haz en la generacion (def. 1; 4-5 mejora BLEU pero evalua mas lento)
     EVAL_FRACTION     held-out para BLEU   (def. 0.1)
     OUTPUT_DIR        carpeta de salida    (def. outputs_mt)
 """
@@ -58,7 +62,11 @@ MAX_LEN = 128
 MAX_TRAIN_SAMPLES = int(os.environ.get("MAX_TRAIN_SAMPLES", "0"))  # 0 = todos
 NUM_EPOCHS = float(os.environ.get("NUM_EPOCHS", "3"))
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "8"))
+GRAD_ACCUM = int(os.environ.get("GRAD_ACCUM", "1"))
 LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "2e-5"))
+LABEL_SMOOTHING = float(os.environ.get("LABEL_SMOOTHING", "0.0"))
+METRIC_BEST = os.environ.get("METRIC_BEST", "bleu")  # "bleu" o "chrf"
+NUM_BEAMS = int(os.environ.get("NUM_BEAMS", "1"))
 EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
 # Para corpus GRANDE: limita el tamaño del eval (para generar rapido) y evalua por
 # PASOS en vez de por epoca, para cazar el pico de BLEU antes del sobreajuste (el MT
@@ -221,23 +229,25 @@ def main():
         output_dir=str(OUTPUT_DIR / "checkpoints"),
         per_device_train_batch_size=BATCH_SIZE,
         per_device_eval_batch_size=BATCH_SIZE,
-        gradient_accumulation_steps=1,
+        gradient_accumulation_steps=GRAD_ACCUM,
         learning_rate=LEARNING_RATE,
-        warmup_steps=100,
+        warmup_ratio=0.05,
         num_train_epochs=NUM_EPOCHS,
         weight_decay=0.01,
+        label_smoothing_factor=LABEL_SMOOTHING,
         fp16=usar_fp16,
         bf16=usar_bf16,
         dataloader_num_workers=max(1, min(4, (os.cpu_count() or 2))),
         predict_with_generate=True,
         generation_max_length=MAX_LEN,
+        generation_num_beams=NUM_BEAMS,
         eval_strategy=_estrategia,
         eval_steps=(_eval_cada or None),
         save_strategy=("steps" if _eval_cada > 0 else "epoch"),
         save_steps=(_eval_cada or None),
         save_total_limit=2,
         load_best_model_at_end=ds_eval is not None,
-        metric_for_best_model="bleu",
+        metric_for_best_model=METRIC_BEST,
         greater_is_better=True,
         logging_steps=25,
         report_to=[],
@@ -277,7 +287,12 @@ def main():
         "ejemplos_eval": len(ds_eval) if ds_eval is not None else 0,
         "num_epochs": NUM_EPOCHS,
         "batch_size": BATCH_SIZE,
+        "grad_accum": GRAD_ACCUM,
+        "batch_efectivo": BATCH_SIZE * GRAD_ACCUM,
         "learning_rate": LEARNING_RATE,
+        "label_smoothing": LABEL_SMOOTHING,
+        "metric_best": METRIC_BEST,
+        "num_beams": NUM_BEAMS,
         "train_loss": float(resultado.training_loss),
         "bleu": metricas_eval.get("eval_bleu"),
         "chrf": metricas_eval.get("eval_chrf"),
