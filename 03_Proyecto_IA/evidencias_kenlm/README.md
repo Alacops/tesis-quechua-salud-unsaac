@@ -39,6 +39,12 @@ Evaluación sobre el **test completo** (1 627 ejemplos):
 - Mejor punto del LM: α = 0,2, β = 0,0 → **28,35 %** (−1,72; sigue empeorando)
 - **Ninguna** combinación baja del voraz → el *n*-grama no aporta.
 
+### 3. `notebook1ac6171cf5.ipynb`
+**Corrida completa archivada** (Kaggle Version #2, runtime 52 m 05 s, GPU T4 ×2),
+con **todas las celdas y sus salidas incrustadas**: instalación de KenLM, construcción
+del corpus y del *n*-grama, y la evaluación con los resultados de arriba. Es el registro
+íntegro y reproducible del experimento.
+
 ## Reproducibilidad
 
 El experimento se regenera ejecutando `evaluar_lm.ipynb` en Kaggle (adjuntando el
