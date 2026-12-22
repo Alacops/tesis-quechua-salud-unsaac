@@ -36,6 +36,7 @@ Variables de entorno opcionales:
     LABEL_SMOOTHING   suavizado de etiquetas (def. 0.0; 0.1 regulariza contra el sobreajuste)
     METRIC_BEST       metrica del mejor ckpt (def. bleu; opcion: chrf)
     NUM_BEAMS         haz en la generacion (def. 1; 4-5 mejora BLEU pero evalua mas lento)
+    SAVE_ONLY_MODEL   1=checkpoints sin optimizador, ~3x menos disco (def. 0)
     EVAL_FRACTION     held-out para BLEU   (def. 0.1)
     OUTPUT_DIR        carpeta de salida    (def. outputs_mt)
 """
@@ -67,6 +68,10 @@ LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "2e-5"))
 LABEL_SMOOTHING = float(os.environ.get("LABEL_SMOOTHING", "0.0"))
 METRIC_BEST = os.environ.get("METRIC_BEST", "bleu")  # "bleu" o "chrf"
 NUM_BEAMS = int(os.environ.get("NUM_BEAMS", "1"))
+# Guarda SOLO los pesos en cada checkpoint (sin optimizador/scheduler/rng): ~3x menos
+# disco. No permite reanudar, pero aqui solo queremos el mejor modelo (load_best). Clave
+# en Kaggle, cuyo disco de 20 GB se llena con los checkpoints completos (~7 GB c/u) de NLLB.
+SAVE_ONLY_MODEL = os.environ.get("SAVE_ONLY_MODEL", "0") == "1"
 EVAL_FRACTION = float(os.environ.get("EVAL_FRACTION", "0.1"))
 # Para corpus GRANDE: limita el tamaño del eval (para generar rapido) y evalua por
 # PASOS en vez de por epoca, para cazar el pico de BLEU antes del sobreajuste (el MT
@@ -246,6 +251,7 @@ def main():
         save_strategy=("steps" if _eval_cada > 0 else "epoch"),
         save_steps=(_eval_cada or None),
         save_total_limit=2,
+        save_only_model=SAVE_ONLY_MODEL,
         load_best_model_at_end=ds_eval is not None,
         metric_for_best_model=METRIC_BEST,
         greater_is_better=True,
