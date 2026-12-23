@@ -5,13 +5,15 @@ Destraba el traductor (la pieza critica de la tesis), que no puede entrenar sin
 data/parallel_es_qu.csv. Descarga datos publicos quechua-espanol y los fusiona
 con tu corpus clinico propio (si existe).
 
-Fuentes (todas de acceso abierto y citables en la tesis):
-  - AmericasNLP 2021 (quy-spa): ~125k pares de JW300 + dev + diccionario.
-    github.com/AmericasNLP/americasnlp2021/tree/main/data/quechua-spanish
-    OJO: quy = quechua de Ayacucho (hermano del cusqueno quz). Da VOLUMEN y
-    cobertura general; el dominio es religioso (JW300), no clinico.
+Fuentes (todas de AmericasNLP 2023, acceso abierto y citables en la tesis):
+  github.com/AmericasNLP/americasnlp2023/tree/main/data/quechua-spanish
+  - QUY (Ayacucho): train.quy (JW300, ~125k) + Minedu (gobierno, ~0.6k) +
+    diccionario (~9.6k). Da VOLUMEN general; dominio religioso/educativo, no clinico.
+  - QUZ (Cusco Collao): jw300.es-quz (~136k). Es la VARIEDAD objetivo de la tesis
+    (Cusco) -> adaptacion DIALECTAL, la palanca del aporte. Se excluye con --no-cusco
+    para la ablacion (comparar quy-solo vs quy+quz).
   - Tu corpus clinico quz (data/clinico_es_qu.csv, columnas es,qu) si lo tienes:
-    es el APORTE de la tesis y se anade al final con prioridad de dominio.
+    es el APORTE de dominio de la tesis y se anade al final con prioridad.
   - FLORES+ (opcional, --flores): benchmark estandar para reportar un BLEU
     comparable con la literatura. Es 'gated' en Hugging Face (requiere login).
 
@@ -20,8 +22,9 @@ Salida:
   data/flores_eval_es_qu.csv     (solo con --flores) benchmark de evaluacion
 
 Uso:
-  python3 build_parallel.py                 # AmericasNLP + clinico propio
-  python3 build_parallel.py --max 40000     # limita el volumen (acelera pruebas)
+  python3 build_parallel.py                 # quy + quz (Cusco) + clinico propio (~271k)
+  python3 build_parallel.py --no-cusco      # SOLO quy (baseline de la ablacion dialectal)
+  python3 build_parallel.py --max 150000    # limita el volumen (preserva quz + clinico)
   python3 build_parallel.py --flores        # ademas descarga FLORES+ (login HF)
   python3 build_parallel.py --no-dict       # excluye el diccionario (frases solo)
 """
@@ -34,11 +37,20 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
 
-RAW_BASE = ("https://raw.githubusercontent.com/AmericasNLP/americasnlp2021/"
+RAW_BASE = ("https://raw.githubusercontent.com/AmericasNLP/americasnlp2023/"
             "main/data/quechua-spanish")
-# Pares (archivo_es, archivo_qu) a descargar y concatenar.
-FUENTES_FRASES = [("train.es", "train.quy"), ("dev.es", "dev.quy")]
-FUENTE_DICT = ("dict.es", "dict.quy")
+# QUY (Ayacucho): dominio general (religioso/educativo). Da VOLUMEN y cobertura.
+FUENTES_QUY = [
+    ("train.es", "train.quy"),                              # JW300 es-quy (~125k)
+    ("parallel_data/es-quy/minedu.quy-es.es",
+     "parallel_data/es-quy/minedu.quy-es.quy"),             # Minedu Peru (~0.6k, gobierno)
+]
+FUENTE_DICT = ("dict.es", "dict.quy")                       # diccionario quy (~9.6k)
+# QUZ (Cusco Collao): la VARIEDAD objetivo de la tesis -> adaptacion DIALECTAL (aporte).
+FUENTES_QUZ = [
+    ("parallel_data/es-quz/jw300.es-quz.es",
+     "parallel_data/es-quz/jw300.es-quz.quz"),              # JW300 es-quz Cusco (~136k)
+]
 
 CLINICO_LOCAL = DATA_DIR / "clinico_es_qu.csv"  # tu aporte (opcional)
 
@@ -133,34 +145,52 @@ def main():
     ap = argparse.ArgumentParser(description="Construye data/parallel_es_qu.csv")
     ap.add_argument("--max", type=int, default=0, help="tope de pares (0 = todos)")
     ap.add_argument("--no-dict", action="store_true", help="excluye el diccionario")
+    ap.add_argument("--no-cusco", action="store_true",
+                    help="excluye los datos en quz (Cusco): corpus SOLO quy, baseline de la ablacion")
     ap.add_argument("--flores", action="store_true", help="ademas baja FLORES+ (benchmark)")
     args = ap.parse_args()
 
     import pandas as pd
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("Construyendo corpus paralelo es-qu (AmericasNLP 2021) ...")
-    pares = []
-    for es_file, qu_file in FUENTES_FRASES:
-        pares += pares_desde(es_file, qu_file)
+    print("Construyendo corpus paralelo es-qu (AmericasNLP 2023) ...")
+
+    # --- QUY (Ayacucho, dominio general) ---
+    pares_quy = []
+    for es_file, qu_file in FUENTES_QUY:
+        pares_quy += pares_desde(es_file, qu_file)
     if not args.no_dict:
-        pares += pares_desde(*FUENTE_DICT)
+        pares_quy += pares_desde(*FUENTE_DICT)
+    pares_quy = limpiar(pares_quy)
 
-    # El corpus clinico propio va al FINAL: tras deduplicar, sus pares de dominio
-    # quedan representados y marcan la prioridad clinica de la tesis.
-    pares += cargar_clinico()
+    # --- QUZ (Cusco): adaptacion DIALECTAL, el aporte (se omite con --no-cusco) ---
+    pares_quz = []
+    if not args.no_cusco:
+        for es_file, qu_file in FUENTES_QUZ:
+            pares_quz += pares_desde(es_file, qu_file)
+        pares_quz = limpiar(pares_quz)
 
-    pares = limpiar(pares)
+    # --- Clinico propio (aporte de dominio), prioridad maxima ---
+    clinicos = limpiar(cargar_clinico())
+
+    # Orden: quy general -> quz Cusco -> clinico. El dedup global conserva la 1a aparicion.
+    pares = limpiar(pares_quy + pares_quz + clinicos)
+
     if args.max > 0 and len(pares) > args.max:
-        # Mantiene el final (donde esta lo clinico) y recorta del bloque general.
-        clinicos = cargar_clinico()
-        n_clin = len(limpiar(clinicos))
-        generales = pares[:-n_clin] if n_clin else pares
-        pares = generales[: max(0, args.max - n_clin)] + (pares[-n_clin:] if n_clin else [])
+        # quz + clinico NUNCA se recortan (son el aporte); se trima solo el bloque quy general.
+        prioritario = limpiar(pares_quz + clinicos)
+        prio_set = set(prioritario)
+        quy_general = [p for p in pares_quy if p not in prio_set]
+        cupo_quy = max(0, args.max - len(prioritario))
+        pares = limpiar(quy_general[:cupo_quy] + prioritario)
 
     destino = DATA_DIR / "parallel_es_qu.csv"
     pd.DataFrame(pares, columns=["es", "qu"]).to_csv(destino, index=False)
-    print(f"\nListo: {len(pares)} pares -> {destino.relative_to(PROJECT_DIR)}")
+    print(f"\nListo: {len(pares)} pares (deduplicados) -> {destino.relative_to(PROJECT_DIR)}")
+    print(f"  quy (Ayacucho, general): {len(pares_quy)}")
+    print(f"  quz (Cusco, dialectal):  {len(pares_quz)}"
+          f"{'   [EXCLUIDO por --no-cusco]' if args.no_cusco else ''}")
+    print(f"  clinico propio (aporte): {len(clinicos)}")
     print("Ahora puedes entrenar el traductor:  python3 3_train_mt.py")
 
     if args.flores:
