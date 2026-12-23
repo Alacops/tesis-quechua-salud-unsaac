@@ -46,9 +46,13 @@ DATA_DIR = PROJECT_DIR / "data"
 OUTPUT_DIR = PROJECT_DIR / os.environ.get("OUTPUT_DIR", "outputs_tts_train")
 
 MODEL_NAME = os.environ.get("MODEL_NAME", "facebook/mms-tts-quz")
-NUM_EPOCHS = int(os.environ.get("NUM_EPOCHS", "200"))
+LANG_CODE = os.environ.get("LANG_CODE", "quz")  # codigo MMS para convertir el checkpoint
+NUM_EPOCHS = int(os.environ.get("NUM_EPOCHS", "30"))   # Kaggle 12 h: 200 es irreal; 30 es un piso util
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "16"))
 LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "2e-4"))
+MAX_TRAIN_SAMPLES = int(os.environ.get("MAX_TRAIN_SAMPLES", "0"))  # 0 = todos
+SAMPLE_TEXT = os.environ.get(
+    "SAMPLE_TEXT", "Allillanchu, imaynallan kashanki. Hampiq wasiman hamuni.")
 RECIPE_DIR = Path(os.environ.get("RECIPE_DIR", str(PROJECT_DIR / "finetune-hf-vits")))
 RECIPE_URL = "https://github.com/ylacombe/finetune-hf-vits"
 
@@ -75,6 +79,11 @@ def preparar_dataset():
     # Sin resolve() (ver 2_train_mms.py): rutas absolutas se usan tal cual.
     df["audio"] = df["audio_path"].apply(lambda p: p if os.path.isabs(p) else str(base / p))
     df = df[["audio", "text"]].rename(columns={"text": "text"})
+    df = df.dropna(subset=["audio", "text"])
+    df = df[df["text"].astype(str).str.strip().astype(bool)]
+    if MAX_TRAIN_SAMPLES > 0 and len(df) > MAX_TRAIN_SAMPLES:
+        df = df.sample(n=MAX_TRAIN_SAMPLES, random_state=42).reset_index(drop=True)
+        print(f"  (MAX_TRAIN_SAMPLES) corpus limitado a {len(df)} pares")
 
     ds = Dataset.from_pandas(df, preserve_index=False)
     ds = ds.cast_column("audio", Audio(sampling_rate=SAMPLING_RATE))
@@ -84,24 +93,88 @@ def preparar_dataset():
     return destino
 
 
-def escribir_config(dataset_dir):
+def preparar_receta():
+    """Clona la receta oficial de VITS, compila monotonic_align y crea el checkpoint
+    CON discriminador (MMS-TTS en HF solo trae el generador; el afinado es adversarial).
+
+    Devuelve la ruta local del checkpoint entrenable (model_name_or_path para la config).
+    """
+    # 1) Clonar la receta si falta.
+    if not RECIPE_DIR.exists():
+        print(f"  Clonando la receta VITS en {RECIPE_DIR.name}/ ...", flush=True)
+        subprocess.run(["git", "clone", "--depth", "1", RECIPE_URL, str(RECIPE_DIR)],
+                       check=True)
+
+    # 2) Compilar monotonic_align (extension en C que VITS necesita para alinear).
+    ma_dir = RECIPE_DIR / "monotonic_align"
+    if ma_dir.exists():
+        (ma_dir / "monotonic_align").mkdir(parents=True, exist_ok=True)
+        print("  Compilando monotonic_align ...", flush=True)
+        subprocess.run([sys.executable, "setup.py", "build_ext", "--inplace"],
+                       cwd=str(ma_dir), check=False)
+
+    # 3) Convertir el checkpoint para anadirle el discriminador.
+    ckpt_dir = OUTPUT_DIR / f"mms-tts-{LANG_CODE}-train"
+    convert = RECIPE_DIR / "convert_original_discriminator_checkpoint.py"
+    if (ckpt_dir / "config.json").exists():
+        print(f"  Checkpoint con discriminador ya existe: {ckpt_dir.name}/")
+    elif convert.exists():
+        print(f"  Creando checkpoint con discriminador para '{LANG_CODE}' ...", flush=True)
+        subprocess.run(
+            [sys.executable, str(convert),
+             "--language_code", LANG_CODE,
+             "--pytorch_dump_folder_path", str(ckpt_dir)],
+            cwd=str(RECIPE_DIR), check=True)
+    else:
+        raise FileNotFoundError(
+            f"No se hallo {convert.name} en la receta. Revisa el clon de {RECIPE_URL}.")
+    return ckpt_dir
+
+
+def escribir_config(dataset_dir, model_path):
     """Escribe la configuracion JSON para la receta oficial de finetuning de VITS."""
     cfg = {
         "project_name": "tts_quechua_quz",
-        "model_name_or_path": MODEL_NAME,
+        "model_name_or_path": str(model_path),
+        "overwrite_output_dir": True,
         "output_dir": str(OUTPUT_DIR / "modelo_tts_quechua"),
+        "push_to_hub": False,
+        "report_to": "none",
+        # --- Datos ---
         "dataset_name": str(dataset_dir),
         "audio_column_name": "audio",
         "text_column_name": "text",
         "train_split_name": "train",
+        "eval_split_name": "train",
+        "speaker_id_column_name": None,
+        "override_speaker_embeddings": True,   # corpus multi-hablante sin ids de locutor
+        "filter_on_speaker_id": None,
+        "max_tokens_length": 500,
+        "max_duration_in_seconds": 20.0,
+        "min_duration_in_seconds": 1.0,
+        "preprocessing_num_workers": 4,
+        # --- Entrenamiento ---
         "do_train": True,
         "num_train_epochs": NUM_EPOCHS,
+        "gradient_accumulation_steps": 1,
+        "gradient_checkpointing": False,
         "per_device_train_batch_size": BATCH_SIZE,
         "learning_rate": LEARNING_RATE,
+        "adam_beta1": 0.8,
+        "adam_beta2": 0.99,
         "warmup_ratio": 0.01,
+        "group_by_length": False,
         "fp16": True,
-        "preprocessing_num_workers": 4,
-        # Pesos de la perdida ADVERSARIAL (generador + discriminador), propios de VITS:
+        "seed": 456,
+        # --- Evaluacion / muestra generada ---
+        "do_eval": True,
+        "eval_steps": 50,
+        "per_device_eval_batch_size": BATCH_SIZE,
+        "max_eval_samples": 25,
+        "full_generation_sample_text": SAMPLE_TEXT,
+        "logging_steps": 10,
+        "save_total_limit": 1,
+        # --- Pesos de la perdida ADVERSARIAL (generador + discriminador), propios de VITS ---
         "weight_disc": 3.0,
         "weight_fmaps": 1.0,
         "weight_gen": 1.0,
@@ -134,25 +207,28 @@ def main():
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 1) Dataset (reutiliza el original del ASR) + 2) configuracion
+    # 1) Receta + checkpoint con discriminador (adversarial)
+    model_path = preparar_receta()
+    # 2) Dataset (reutiliza el original del ASR) + 3) configuracion
     dataset_dir = preparar_dataset()
-    config = escribir_config(dataset_dir)
+    config = escribir_config(dataset_dir, model_path)
 
-    # 3) Lanzar la receta oficial de finetuning de VITS (entrenamiento adversarial)
+    # 4) Lanzar la receta oficial de finetuning de VITS (entrenamiento adversarial)
     recipe_script = RECIPE_DIR / "run_vits_finetuning.py"
     if solo_preparar:
-        print("\n  (--solo-preparar) Dataset y config listos. No se lanza el entrenamiento.")
+        print("\n  (--solo-preparar) Receta, dataset y config listos. No se lanza el entrenamiento.")
     elif recipe_script.exists():
-        print(f"\n  Lanzando la receta oficial: {recipe_script}")
-        subprocess.run([sys.executable, str(recipe_script), str(config)], check=False)
+        print(f"\n  Lanzando la receta oficial con accelerate: {recipe_script}")
+        r = subprocess.run(["accelerate", "launch", str(recipe_script), str(config)],
+                           cwd=str(RECIPE_DIR))
+        if r.returncode != 0:
+            print("  'accelerate' fallo o no esta; reintentando con python directo ...")
+            r = subprocess.run([sys.executable, str(recipe_script), str(config)],
+                               cwd=str(RECIPE_DIR))
+        sys.exit(r.returncode)
     else:
-        print("\n  La receta oficial de finetuning de VITS no esta presente. Clonala una vez:")
-        print(f"      git clone {RECIPE_URL} {RECIPE_DIR.name}")
-        print(f"      pip install -r {RECIPE_DIR.name}/requirements.txt")
-        print("      # (incluye un paso para crear el checkpoint con discriminador)")
-        print(f"  Y vuelve a ejecutar:  python3 {Path(__file__).name}")
-        print(f"\n  Todo lo preparable ya esta listo en: {OUTPUT_DIR.relative_to(PROJECT_DIR)}/")
-        print("  (dataset_tts/  +  config_tts.json)")
+        raise FileNotFoundError(
+            f"No se hallo {recipe_script.name} en la receta clonada ({RECIPE_DIR}).")
 
     print("=" * 74)
 
