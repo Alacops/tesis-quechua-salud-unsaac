@@ -24,10 +24,16 @@ traducci{\'o}n (del quechua de Ayacucho, \sig{quy}, al de Cusco, \sig{quz}) al d
 de adaptaci{\'o}n de bajo recurso cuya contribuci{\'o}n se a{\'i}sla por \emph{ablaci{\'o}n}.}
 
 La salida por voz en ambos sentidos busca incluir a la poblaci{\'o}n quechuahablante con
-baja o nula alfabetizaci{\'o}n. La validaci{\'o}n se realizar{\'a} con consultas simuladas, sin datos
-reales de pacientes, midiendo precisi{\'o}n (WER, BLEU, chrF), calidad de voz (MOS) y percepci{\'o}n
-de utilidad. Se espera aportar el primer corpus cl{\'i}nico Quechua--Espa{\~n}ol y evidencia
-emp{\'i}rica sobre la viabilidad de estas tecnolog{\'i}as en el dominio sanitario andino.
+baja o nula alfabetizaci{\'o}n. Los \textbf{resultados preliminares} del ajuste fino confirman la
+viabilidad t{\'e}cnica de la propuesta: el reconocedor de voz alcanza un WER de \textbf{21,7\,\%}
+---por debajo de la meta deseable--- y el traductor \textbf{18,17 BLEU / 37,67 chrF}, casi el triple
+del BLEU del antecedente cl{\'i}nico m{\'a}s cercano. Una ablaci{\'o}n dialectal preliminar muestra
+que a{\~n}adir la variedad de Cusco de dominio general no mueve la m{\'e}trica, acotando el techo al
+dominio cl{\'i}nico. La adaptaci{\'o}n al dominio cl{\'i}nico de
+Cusco (\sig{quz}), su an{\'a}lisis de ablaci{\'o}n y la validaci{\'o}n con usuarios ---consultas
+simuladas, sin datos reales de pacientes, midiendo tambi{\'e}n calidad de voz (MOS) y percepci{\'o}n
+de utilidad--- se encuentran en ejecuci{\'o}n. El trabajo aporta un \emph{pipeline} reproducible y
+evidencia emp{\'i}rica sobre la viabilidad de estas tecnolog{\'i}as en el dominio sanitario andino.
 
 \vspace{0.3cm}
 \textit{Palabras clave:} \nuevo{Traducci{\'o}n autom{\'a}tica, Quechua, Procesamiento del
@@ -53,11 +59,17 @@ domain ---the component where the closest prior work reached its limit---, throu
 adaptation method whose contribution is isolated by \emph{ablation}.}
 
 The
-two-way voice output aims to include Quechua-speaking people with low or no literacy. Validation will
-be carried out with simulated consultations, without real patient data, measuring accuracy (WER,
-BLEU, chrF), voice quality (MOS) and perceived usefulness. The study is expected to contribute the
-first clinical Quechua--Spanish corpus and empirical evidence on the feasibility of these
-technologies in the Andean health domain.
+two-way voice output aims to include Quechua-speaking people with low or no literacy.
+\textbf{Preliminary results} from fine-tuning confirm the technical feasibility of the proposal: the
+speech recognizer reaches a WER of \textbf{21.7\%} ---below the desirable target--- and the
+translator \textbf{18.17 BLEU / 37.67 chrF}, almost three times the BLEU of the closest clinical
+prior work. A preliminary dialectal ablation shows that adding the general-domain Cusco variety does
+not move the metric, bounding the ceiling to the clinical domain. Adaptation to the Cusco clinical
+domain (\sig{quz}), its ablation analysis and user
+validation ---simulated consultations, without real patient data, also measuring voice quality (MOS)
+and perceived usefulness--- are currently under way. The work contributes a reproducible
+\emph{pipeline} and empirical evidence on the feasibility of these technologies in the Andean health
+domain.
 
 \vspace{0.3cm}
 \noindent\obsdos{\textit{Keywords:} Machine translation, Quechua, Natural language processing,

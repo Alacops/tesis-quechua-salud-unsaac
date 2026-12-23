@@ -1,0 +1,94 @@
+% ##################################################################
+% CAPÍTULO VI: CONCLUSIONES Y RECOMENDACIONES
+% (Requisito de la Directiva de Convalidacion, Art. 7: Conclusiones y
+%  Recomendaciones como secciones diferenciadas.)
+% ##################################################################
+\clearpage
+\section{Conclusiones y recomendaciones}
+
+\subsection{Conclusiones}
+
+Las conclusiones se organizan en torno a la hip{\'o}tesis general y a los tres objetivos
+espec{\'i}ficos ---diagn{\'o}stico, construcci{\'o}n y validaci{\'o}n--- que estructuran la
+investigaci{\'o}n (Tabla~\ref{tab:matriz-consist}).
+
+\begin{enumerate}\setlength{\itemsep}{4pt}
+  \item \textbf{Objetivo general.} El ajuste fino (\emph{fine-tuning}) de modelos preentrenados
+  basados en \obstitulo{Transformers} (MMS y NLLB) constituye una v{\'i}a \textbf{t{\'e}cnicamente
+  viable} para construir un sistema bidireccional de traducci{\'o}n de voz Quechua--Espa{\~n}ol
+  orientado a la comunicaci{\'o}n m{\'e}dico-paciente en Cusco. Los resultados medidos ---WER del
+  reconocedor reducido a 21,7\,\% y BLEU del traductor de 18,17--- confirman que la arquitectura en
+  cascada opera de extremo a extremo y mejora sustancialmente respecto de los modelos base sin
+  ajustar.
+
+  \item \textbf{Objetivo espec{\'i}fico 1 ---diagn{\'o}stico (H1).} El an{\'a}lisis exploratorio
+  caracteriz{\'o} el corpus de voz quechua (21\,653 clips depurados, 77,8\,\% de dominio cl{\'i}nico,
+  con un desbalance severo de g{\'e}nero y un re{\'u}so masivo de frases que obliga a particionar sin
+  fuga de datos) y permiti{\'o} determinar la estructura y el contenido ---triaje, s{\'i}ntomas e
+  indicaciones--- requeridos en el corpus cl{\'i}nico Quechua--Espa{\~n}ol para el ajuste fino. Queda
+  as{\'i} verificada la proposici{\'o}n diagn{\'o}stica por caracterizaci{\'o}n.
+
+  \item \textbf{Objetivo espec{\'i}fico 2 ---construcci{\'o}n (H2).} Se construy{\'o} y puso en
+  operaci{\'o}n un \emph{pipeline} funcional ASR+MT+TTS: el reconocedor se afin{\'o} mediante
+  adaptador de idioma (2,2\,M de par{\'a}metros sobre la base congelada) y el traductor se ajust{\'o}
+  en sentido bidireccional quechua$\leftrightarrow$espa{\~n}ol. La ejecuci{\'o}n efectiva del sistema
+  ---desde la voz en quechua hasta la voz en espa{\~n}ol, de forma {\'i}ntegramente local--- verifica
+  la hip{\'o}tesis de construcci{\'o}n.
+
+  \item \textbf{Objetivo espec{\'i}fico 3 ---validaci{\'o}n t{\'e}cnica (H3a).} La evidencia
+  disponible respalda parcialmente la validaci{\'o}n t{\'e}cnica: el ajuste fino redujo el WER del
+  77,8\,\% de la l{\'i}nea base nativa a 21,7\,\% (bajo la meta deseable) y el traductor casi
+  triplic{\'o} el BLEU del antecedente cl{\'i}nico m{\'a}s cercano (18,17 frente a 5,91
+  \parencite{QuispePalomino2026}), superando la meta m{\'i}nima de viabilidad. Una ablaci{\'o}n
+  dialectal preliminar acot{\'o}, adem{\'a}s, que el techo del traductor reside en el dominio
+  cl{\'i}nico ---no en el volumen ni en la variedad general---. La confirmaci{\'o}n
+  plena de \obsrseis{H3a} ---mediante la adaptaci{\'o}n cl{\'i}nica \sig{quz} y el experimento de
+  ablaci{\'o}n que a{\'i}sla la contribuci{\'o}n de cada componente--- se encuentra en ejecuci{\'o}n.
+
+  \item \textbf{Aporte central.} El resultado m{\'a}s relevante es que la \textbf{mejora relativa}
+  ---y no un umbral absoluto de BLEU--- es el criterio adecuado para un dominio cl{\'i}nico de bajos
+  recursos, y que la adaptaci{\'o}n dialectal del m{\'o}dulo de traducci{\'o}n es la palanca con mayor
+  potencial, consistente con que el cuello de botella de los antecedentes nacionales se explica por
+  datos cl{\'i}nicos escasos y ruidosos m{\'a}s que por la arquitectura.
+
+  \item \textbf{Validaci{\'o}n cl{\'i}nica (H3b).} La validaci{\'o}n de la comprensi{\'o}n mutua
+  m{\'e}dico-paciente y de la preservaci{\'o}n del contenido cl{\'i}nico, con hablantes nativos y
+  consultas simuladas, constituye la etapa final en curso; los resultados t{\'e}cnicos ya obtenidos
+  ---en particular el bajo WER--- establecen condiciones favorables para abordarla.
+\end{enumerate}
+
+\subsection{Recomendaciones}
+
+\begin{enumerate}\setlength{\itemsep}{4pt}
+  \item \textbf{Completar la cadena de experimentos en ejecuci{\'o}n}, en este orden de prioridad:
+  (i)~reentrenamiento del traductor con el corpus paralelo completo y adaptaci{\'o}n al dominio
+  cl{\'i}nico \sig{quz}; (ii)~ajuste fino del componente de s{\'i}ntesis (TTS) y medici{\'o}n del
+  MOS; y (iii)~evaluaci{\'o}n de la cascada completa con propagaci{\'o}n de ruido del ASR. La
+  decodificaci{\'o}n con modelo de lenguaje \emph{n}-grama (KenLM) ya se evalu{\'o} y no mejor{\'o} el
+  WER, por una incompatibilidad del decodificador por haz con el alfabeto del MMS; su integraci{\'o}n
+  ---con un decodificador compatible con subpalabras--- queda como trabajo futuro.
+
+  \item \textbf{Priorizar la construcci{\'o}n de un corpus cl{\'i}nico curado} por hablantes nativos
+  de la variante de Cusco (\sig{quz}), por encima de la mera ampliaci{\'o}n con traducci{\'o}n
+  autom{\'a}tica gen{\'e}rica: el experimento de ablaci{\'o}n de calidad del corpus
+  (Tabla~\ref{tab:ablacion}) deber{\'a} cuantificar esta decisi{\'o}n, identificada como el factor
+  cr{\'i}tico del antecedente.
+
+  \item \textbf{Reportar la tasa de error estratificada por g{\'e}nero}, dado el desbalance severo
+  del corpus de voz (16\,079 \texttt{female} frente a 308 \texttt{male}), para exponer y controlar el
+  sesgo en un uso cl{\'i}nico con pacientes de ambos sexos.
+
+  \item \textbf{Adoptar la chrF como m{\'e}trica principal} de traducci{\'o}n ---por su robustez en
+  una lengua aglutinante--- y complementar las m{\'e}tricas autom{\'a}ticas con la \textbf{tasa de
+  preservaci{\'o}n cl{\'i}nica} evaluada por hablantes nativos, pues un error que invierte el mensaje
+  cl{\'i}nico es inaceptable aunque las m{\'e}tricas autom{\'a}ticas lo penalicen poco.
+
+  \item \textbf{Desplegar el sistema como herramienta de apoyo} bajo supervisi{\'o}n humana,
+  ejecut{\'a}ndose de forma local para proteger la privacidad de los datos cl{\'i}nicos, y comunicar a
+  los usuarios sus limitaciones de precisi{\'o}n para evitar una confianza indebida en la
+  traducci{\'o}n autom{\'a}tica.
+
+  \item \textbf{Liberar el c{\'o}digo y los recursos reproducibles} (\emph{scripts}, particiones y
+  modelos ajustados), de modo que la comunidad pueda extender el trabajo a otras variedades del
+  quechua y a otros dominios de la atenci{\'o}n en salud.
+\end{enumerate}

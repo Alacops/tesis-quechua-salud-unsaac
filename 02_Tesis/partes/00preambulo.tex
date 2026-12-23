@@ -83,8 +83,8 @@
 \hypersetup{
   colorlinks=true,
   linkcolor=black,
-  citecolor=azulUNSAAC,
-  urlcolor=azulUNSAAC
+  citecolor=black,
+  urlcolor=black
 }
 
 % ---- Icono ORCID ----
@@ -112,7 +112,7 @@
 %                  (precisi{\'o}n del m{\'e}todo en el t{\'i}tulo) resaltados en VERDE.
 %  \docentefalse = versi{\'o}n JURADO: todo en negro, sin nota ni resaltados.
 \newif\ifdocente
-\docentetrue
+\docentefalse
 \ifdocente
   \newcommand{\obstitulo}[1]{\textcolor{verdeOK}{#1}}% observaci{\'o}n 3: t{\'i}tulo/m{\'e}todo
 \else
@@ -138,6 +138,16 @@
   \newcommand{\obsrcuatro}[1]{\textcolor{verdeOK}{#1}}
 \else
   \newcommand{\obsrcuatro}[1]{#1}
+\fi
+% R6 (6a ronda del asesor): panorama general de la introduccion ya cubierto; se precisa la redaccion
+% de problema, objetivos e hipotesis segun la "propuesta corregida" (problema/objetivo "en Cusco";
+% corpus con "estructura y contenido requerido para el ajuste fino"; hipotesis reorganizadas en
+% HG / H1 (diagnostico) / H2 (construccion) / H3 con H3a (tecnica) y H3b (clinica)).
+% Resaltado en VERDE para el docente; en NEGRO para el jurado.
+\ifdocente
+  \newcommand{\obsrseis}[1]{\textcolor{verdeOK}{#1}}
+\else
+  \newcommand{\obsrseis}[1]{#1}
 \fi
 
 % ---- APA 7: numero y titulo ENCIMA de tablas y figuras; Nota al pie ----

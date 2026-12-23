@@ -87,23 +87,45 @@ adaptaci{\'o}n dialectal \sig{quy}$\to$\sig{quz}, aporte central de la tesis.
 
 \subsection{\obsdos{Hip{\'o}tesis}}
 \begin{bloqueObsDos}
-\noindent\textbf{Hip{\'o}tesis general:} Un sistema bidireccional de traducci{\'o}n de voz
-Quechua--Espa{\~n}ol, basado en \obstitulo{Transformers} (modelos preentrenados
-MMS y NLLB ajustados por \emph{fine-tuning}), mejora significativamente la comunicaci{\'o}n m{\'e}dico-paciente durante la atenci{\'o}n
-m{\'e}dica en Cusco frente a la ausencia de apoyo tecnol{\'o}gico.
+\noindent\textbf{Hip{\'o}tesis general (HG):} \obsrseis{El desarrollo e implementaci{\'o}n de un sistema
+bidireccional de traducci{\'o}n de voz Quechua--Espa{\~n}ol basado en} \obstitulo{Transformers}
+\obsrseis{(ajuste fino de los modelos preentrenados MMS y NLLB) mejora significativamente la
+comunicaci{\'o}n m{\'e}dico-paciente en Cusco frente a la atenci{\'o}n convencional sin apoyo
+tecnol{\'o}gico.}
 \begin{itemize}
-  \item \textbf{H1 (Diagn{\'o}stico} ---\obscuatro{proposici{\'o}n descriptiva}\textbf{):} \obscuatro{La
-  comunicaci{\'o}n m{\'e}dico-paciente con pacientes quechuahablantes presenta barreras
-  ling{\"u}{\'i}sticas \emph{caracterizables}, cuya identificaci{\'o}n define los requisitos ---l{\'e}xico
-  cl{\'i}nico y escenarios de triaje, s{\'i}ntomas e indicaciones--- del corpus Quechua--Espa{\~n}ol.
-  Al ser diagn{\'o}stica, H1 se verifica por caracterizaci{\'o}n (cobertura l{\'e}xica y concordancia
-  entre expertos), no por un contraste estad{\'i}stico de medias.}
-  \item \textbf{H2 (Construcci{\'o}n):} El ajuste (\emph{fine-tuning}) de los modelos preentrenados integrados en el \emph{pipeline} reduce el WER y mejora el BLEU/chrF frente a los modelos sin ajustar. \obscuatro{En particular, la adaptaci{\'o}n dialectal del m{\'o}dulo de traducci{\'o}n (NLLB-\sig{quz} cl{\'i}nico) mejora significativamente el chrF/BLEU frente al \emph{baseline} NLLB-\sig{quy} sin adaptar (n{\'u}cleo del aporte). Como sub-hip{\'o}tesis, \textbf{H2a}: la curaci{\'o}n experta del corpus aporta una mejora adicional sobre un corpus traducido autom{\'a}ticamente (experimento de ablaci{\'o}n, Tabla~\ref{tab:ablacion}).}
-  \item \textbf{H3 (Validaci{\'o}n):} El uso del sistema mejora significativamente la precisi{\'o}n, la calidad de la voz y la comprensi{\'o}n mutua en la comunicaci{\'o}n m{\'e}dico-paciente frente a la ausencia de apoyo tecnol{\'o}gico, sobre todo con baja alfabetizaci{\'o}n.
+  \item \textbf{H1 (Diagn{\'o}stico} ---\obscuatro{proposici{\'o}n descriptiva}\textbf{):} La
+  comunicaci{\'o}n \obsrseis{entre el personal de salud y los pacientes quechuahablantes} presenta
+  barreras ling{\"u}{\'i}sticas \emph{caracterizables}, cuya identificaci{\'o}n \obsrseis{permite
+  determinar la estructura y el contenido cl{\'i}nico (triaje, s{\'i}ntomas e indicaciones) requeridos
+  en el corpus Quechua--Espa{\~n}ol para el ajuste fino de los modelos}. Al ser diagn{\'o}stica, H1 se
+  verifica por caracterizaci{\'o}n (cobertura l{\'e}xica y concordancia entre expertos), no por un
+  contraste estad{\'i}stico de medias.
+  \item \textbf{H2 (Construcci{\'o}n):} \obsrseis{El ajuste fino (\emph{fine-tuning}) de los modelos
+  preentrenados MMS y NLLB ---con adaptaci{\'o}n dialectal del quechua de Ayacucho (\sig{quy}) al de
+  Cusco (\sig{quz})--- y su integraci{\'o}n en un \emph{pipeline} ASR+MT+TTS permite construir un
+  sistema funcional de traducci{\'o}n bidireccional de voz y texto adaptado al dominio cl{\'i}nico
+  cusque{\~n}o.}
+  \item \textbf{H3 (Validaci{\'o}n):} \obsrseis{El sistema desarrollado mejora significativamente el
+  desempe{\~n}o de traducci{\'o}n y s{\'i}ntesis de voz respecto a los modelos base sin ajustar, as{\'i}
+  como la comprensi{\'o}n comunicativa m{\'e}dico-paciente respecto a la atenci{\'o}n sin apoyo
+  tecnol{\'o}gico:}
+  \begin{itemize}
+    \item \obsrseis{\textbf{H3a (Validaci{\'o}n t{\'e}cnica):} El ajuste fino y la adaptaci{\'o}n
+    dialectal (NLLB-\sig{quz} cl{\'i}nico) reducen significativamente el WER e incrementan el BLEU, el
+    chrF y el MOS frente a los modelos \emph{baseline} sin adaptar (NLLB-\sig{quy} y MMS base);
+    asimismo, el entrenamiento con corpus curado por expertos supera significativamente al entrenado
+    mediante traducci{\'o}n autom{\'a}tica gen{\'e}rica (experimento de ablaci{\'o}n,
+    Tabla~\ref{tab:ablacion}).}
+    \item \obsrseis{\textbf{H3b (Validaci{\'o}n cl{\'i}nica):} El uso del sistema en escenarios de
+    atenci{\'o}n m{\'e}dica incrementa significativamente el nivel de comprensi{\'o}n mutua entre el
+    m{\'e}dico y el paciente quechuahablante en comparaci{\'o}n con la atenci{\'o}n sin apoyo
+    tecnol{\'o}gico.}
+  \end{itemize}
 \end{itemize}
-\noindent \obscuatro{H2 y H3 son hip{\'o}tesis \emph{contrastables} ---se someten a prueba estad{\'i}stica
-(\emph{t} de Student o Wilcoxon, seg{\'u}n normalidad)---, mientras que H1 es una proposici{\'o}n
-diagn{\'o}stica que se valida por caracterizaci{\'o}n.} Todas se articulan de forma integral en la
+\noindent \obsrseis{H3a y H3b son hip{\'o}tesis \emph{contrastables} ---se someten a prueba
+estad{\'i}stica (\emph{t} de Student o Wilcoxon, seg{\'u}n normalidad)---; H1 es una proposici{\'o}n
+diagn{\'o}stica que se valida por caracterizaci{\'o}n, y H2 es una hip{\'o}tesis de construcci{\'o}n que
+se verifica por la operaci{\'o}n efectiva del sistema.} Todas se articulan de forma integral en la
 matriz de consistencia (Tabla~\ref{tab:matriz-consist}).
 \end{bloqueObsDos}
 
@@ -211,8 +233,7 @@ nube} (Google Colab Pro, Kaggle o cr{\'e}ditos de nube institucional), ya que el
 desarrollo (Windows\,11 con WSL2, sin GPU dedicada) solo soporta con holgura la \emph{inferencia} del
 \emph{pipeline} integrado. Para acotar el costo, el ajuste emplea t{\'e}cnicas de bajo consumo de
 memoria (\emph{LoRA}/\emph{PEFT} \parencite{hu2021lora} y precisi{\'o}n reducida), de modo que cada modelo se afina dentro de
-los l{\'i}mites de VRAM de una GPU de nivel medio (p.\,ej.\ T4 de 16\,GB); el presupuesto de
-horas-GPU se detalla en el Cap{\'i}tulo~V.
+los l{\'i}mites de VRAM de una GPU de nivel medio (p.\,ej.\ T4 de 16\,GB).
 \end{bloqueObsCuatro}
 
 \begin{table}[H]
@@ -241,7 +262,7 @@ Evaluaci{\'o}n & \texttt{jiwer} (WER), \texttt{sacrebleu} (BLEU/chrF); MOS por p
   \item \textbf{Corpus:} Lista de vocabulario y frases de triaje/s{\'i}ntomas/indicaciones, construida y revisada con personal de salud (fichas de validaci{\'o}n de contenido).
   \item \textbf{Registro de desempe{\~n}o:} \emph{Logs} autom{\'a}ticos del sistema (WER, BLEU, latencia por turno).
   \item \textbf{Encuesta de percepci{\'o}n:} Cuestionario tipo Likert (utilidad, confianza, comprensi{\'o}n) al personal y a los pacientes-actores.
-  \item \textbf{Prueba de comprensi{\'o}n:} Tarea de recuperaci{\'o}n de la indicaci{\'o}n (\% de aciertos) para contrastar H2 y H3.
+  \item \textbf{Prueba de comprensi{\'o}n:} Tarea de recuperaci{\'o}n de la indicaci{\'o}n (\% de aciertos) para contrastar \obsrseis{H3b}.
 \end{itemize}
 
 \subsection{Procedimiento metodol{\'o}gico}
@@ -401,8 +422,8 @@ no en abstracto. Se contrastan tres condiciones: (i)~\textbf{modelos preentrenad
 ---NLLB con el quechua de Ayacucho (\sig{quy}) y MMS base---, que fijan el punto de partida t{\'e}cnico;
 (ii)~el \textbf{sistema ajustado} a la variante de Cusco (\sig{quz}) y al dominio cl{\'i}nico, que es
 la propuesta; y (iii)~la \textbf{ausencia de apoyo tecnol{\'o}gico}, como referencia de la
-comprensi{\'o}n m{\'e}dico-paciente. La mejora de (ii) sobre (i) contrasta H2 y la de (ii) sobre (iii)
-contrasta H3.
+comprensi{\'o}n m{\'e}dico-paciente. La mejora de (ii) sobre (i) contrasta \obsrseis{H3a} y la de (ii) sobre (iii)
+contrasta \obsrseis{H3b}.
 \end{bloqueObsCuatro}
 
 \subsubsection{\obscuatro{Experimento de ablaci{\'o}n: calidad del corpus}}
@@ -426,7 +447,7 @@ m{\'a}s cercano \parencite{QuispePalomino2026}. Sus elementos son:
   \item \textbf{Contraste:} diferencia por pares entre (A) y (B) mediante la prueba de Wilcoxon
   ($\alpha=0{,}05$), con tama{\~n}o del efecto (\emph{d} de Cohen) e intervalos de confianza por
   \emph{bootstrap}; la estimaci{\'o}n se robustece con validaci{\'o}n cruzada $k$-\emph{fold} ($k=5$).
-  \item \textbf{Hip{\'o}tesis asociada (H2a):} la curaci{\'o}n experta (A) mejora significativamente el
+  \item \textbf{Hip{\'o}tesis asociada \obsrseis{(H3a)}:} la curaci{\'o}n experta (A) mejora significativamente el
   chrF y la preservaci{\'o}n cl{\'i}nica frente al corpus traducido autom{\'a}ticamente (B).
 \end{itemize}
 
@@ -452,7 +473,7 @@ dialectal, el segundo frente de diferenciaci{\'o}n de la tesis.
 \obscuatro{Contraste}             & \multicolumn{2}{c}{\obscuatro{Wilcoxon pareado, \emph{d} de Cohen, IC \emph{bootstrap} ($k$-fold, $k=5$)}} \\
 \bottomrule
 \end{tabularx}
-\notaAPA{\obscuatro{Elaboraci{\'o}n propia. Las dos condiciones son id{\'e}nticas salvo por el factor manipulado (fuente de las referencias), lo que permite atribuir la diferencia de desempe{\~n}o a la curaci{\'o}n experta del corpus. Contrasta la sub-hip{\'o}tesis H2a.}}
+\notaAPA{\obscuatro{Elaboraci{\'o}n propia. Las dos condiciones son id{\'e}nticas salvo por el factor manipulado (fuente de las referencias), lo que permite atribuir la diferencia de desempe{\~n}o a la curaci{\'o}n experta del corpus. Contrasta la hip{\'o}tesis \obsrseis{H3a}.}}
 \end{table}
 
 \subsubsection{\obscuatro{Criterios de {\'e}xito (metas cuantitativas)}}
@@ -465,10 +486,10 @@ ronda los $\approx$8.7 BLEU \parencite{QuispePalomino2026}, mientras que el mejo
 \parencite{Ortega2025260}. Fijar una meta de BLEU anclada en ese valor general ser{\'i}a, por tanto,
 irreal para este dominio. En consecuencia, el {\'e}xito se declara mediante tres criterios primarios
 ---(i)~\textbf{mejora relativa} estad{\'i}sticamente significativa del sistema ajustado sobre el
-\emph{baseline} sin ajustar (contraste de H2), (ii)~\textbf{preservaci{\'o}n del contenido
+\emph{baseline} sin ajustar (contraste de \obsrseis{H3a}), (ii)~\textbf{preservaci{\'o}n del contenido
 cl{\'i}nico} ---que el s{\'i}ntoma o la indicaci{\'o}n sobrevivan a la traducci{\'o}n, evaluada por
 hablantes nativos seg{\'u}n una graduaci{\'o}n de impacto (benigno / matiz / diagn{\'o}stico)---, y
-(iii)~\textbf{mejora de la comprensi{\'o}n} frente a la ausencia de apoyo (contraste de H3)---, y se
+(iii)~\textbf{mejora de la comprensi{\'o}n} frente a la ausencia de apoyo (contraste de \obsrseis{H3b})---, y se
 complementa con metas de referencia escalonadas (m{\'i}nima de viabilidad y deseable) ancladas en el
 dominio cl{\'i}nico (Tabla~\ref{tab:metas}). Se prioriza la \textbf{chrF} sobre la BLEU como
 m{\'e}trica de traducci{\'o}n, por su mayor robustez en una lengua aglutinante.
@@ -482,7 +503,7 @@ m{\'e}trica de traducci{\'o}n, por su mayor robustez en una lengua aglutinante.
 \begin{tabularx}{\linewidth}{@{}l X l l@{}}
 \toprule\hdr{M{\'e}trica} & \hdr{Componente / sentido} & \hdr{M{\'i}nima} & \hdr{Deseable} \\
 \midrule
-\obscuatro{Mejora sobre \emph{baseline}} & \obscuatro{Ajustado \emph{vs.}\ sin ajustar (H2)} & \obscuatro{$\Delta>0$ signif.} & \obscuatro{$\Delta$ amplia} \\
+\obscuatro{Mejora sobre \emph{baseline}} & \obscuatro{Ajustado \emph{vs.}\ sin ajustar \obsrseis{(H3a)}} & \obscuatro{$\Delta>0$ signif.} & \obscuatro{$\Delta$ amplia} \\
 \obscuatro{Preservaci{\'o}n cl{\'i}nica} & \obscuatro{\% de turnos sin error de impacto diagn{\'o}stico} & \obscuatro{$\ge 80$\,\%} & \obscuatro{$\ge 90$\,\%} \\
 chrF           & Traducci{\'o}n (MT), m{\'e}trica principal  & \obscuatro{$\ge 30$} & \obscuatro{$\ge 45$} \\
 BLEU           & Traducci{\'o}n (MT), complementaria         & \obscuatro{$\ge 10$} & \obscuatro{$\ge 20$} \\
@@ -493,7 +514,7 @@ Latencia       & Tiempo por turno (cascada completa)       & $\le 4.0$\,s & \obs
 \bottomrule
 \end{tabularx}
 \notaAPA{\obscuatro{Elaboraci{\'o}n propia. El {\'e}xito primario se sustenta en la mejora relativa
-(H2), la preservaci{\'o}n cl{\'i}nica y la comprensi{\'o}n (H3), no en un umbral absoluto de BLEU. Las
+\obsrseis{(H3a)}, la preservaci{\'o}n cl{\'i}nica y la comprensi{\'o}n \obsrseis{(H3b)}, no en un umbral absoluto de BLEU. Las
 metas de traducci{\'o}n se anclan en el dominio cl{\'i}nico del par Quechua--Espa{\~n}ol
 ---referencia m{\'a}s cercana: 5.91 BLEU / 24.66 chrF \parencite{QuispePalomino2026}--- y no en
 valores de dominio general (26.7 BLEU, \cite{Ortega2025260}); se contrastan con las l{\'i}neas base y
@@ -529,6 +550,21 @@ derecho de retiro sin perjuicio y la anonimizaci{\'o}n de las grabaciones consti
 {\'e}ticas del estudio.
 \end{bloqueObsCuatro}
 
+\obsrseis{\noindent\textbf{Uso de inteligencia artificial.} En la elaboraci{\'o}n de esta tesis se
+emplearon herramientas de inteligencia artificial generativa como apoyo a la redacci{\'o}n, la
+correcci{\'o}n de estilo y la asistencia en la programaci{\'o}n, lo que se declara conforme a la
+normativa de integridad acad{\'e}mica de la UNSAAC. El contenido cient{\'i}fico, el dise{\~n}o
+metodol{\'o}gico, el an{\'a}lisis y las conclusiones son responsabilidad del autor, quien revis{\'o} y
+valid{\'o} todo el material asistido.}
+
+\obsrseis{\noindent\textbf{Uso responsable del sistema.} El sistema se concibe como una herramienta de
+\emph{apoyo} a la comunicaci{\'o}n cl{\'i}nica, no como sustituto del juicio del profesional de salud
+ni del int{\'e}rprete humano. No se emplea para vigilancia, perfilado ni para tomar decisiones
+cl{\'i}nicas de forma aut{\'o}noma: toda indicaci{\'o}n diagn{\'o}stica o terap{\'e}utica permanece bajo
+supervisi{\'o}n humana. Las limitaciones de precisi{\'o}n del prototipo (criterios de {\'e}xito,
+Tabla~\ref{tab:metas}) se comunican a los usuarios para evitar una confianza indebida en la
+traducci{\'o}n autom{\'a}tica.}
+
 \begin{landscape}
 \subsection{\nuevo{Matriz de consistencia}}
 \begin{bloqueNuevo}
@@ -559,31 +595,31 @@ derecho de retiro sin perjuicio y la anonimizaci{\'o}n de las grabaciones consti
 \celnivel{General} &
 {\textquestiondown}C{\'o}mo desarrollar el sistema bidireccional de traducci{\'o}n de voz QU--ES para la comunicaci{\'o}n m{\'e}dico-paciente, mediante \obstitulo{Transformers}, en Cusco? &
 Desarrollar el sistema mediante el ajuste de modelos preentrenados (MMS, NLLB) para la comunicaci{\'o}n m{\'e}dico-paciente en Cusco. &
-Mejora significativamente la comunicaci{\'o}n m{\'e}dico-paciente frente a la ausencia de apoyo. &
+\obsrseis{(HG)} Mejora significativamente la comunicaci{\'o}n m{\'e}dico-paciente frente a la \obsrseis{atenci{\'o}n convencional sin} apoyo. &
 \textbf{VI:} Uso y modalidad (texto / texto+voz). \textbf{VD:} Precisi{\'o}n, voz, comprensi{\'o}n. &
 WER, BLEU, chrF, MOS; \% comprensi{\'o}n; latencia (s). &
 Aplicada; cuantitativo; \obscuatro{cuasi-exp.\ (medidas repetidas)}; t / Wilcoxon ($\alpha=0{,}05$). \\
 \celnivel{Espec{\'i}fico 1 (Diagn{\'o}stico)} &
 {\textquestiondown}Cu{\'a}les son las barreras de comunicaci{\'o}n y los requisitos del corpus cl{\'i}nico QU--ES? &
 Caracterizar las barreras y los requerimientos del corpus cl{\'i}nico QU--ES. &
-\obscuatro{(Descriptiva)} Las barreras definen los requisitos del corpus cl{\'i}nico para el ajuste. &
+\obscuatro{(Descriptiva, \obsrseis{H1})} Las barreras definen \obsrseis{la estructura y el contenido del corpus cl{\'i}nico requerido para el ajuste fino}. &
 Barreras; corpus (calidad y cobertura). &
 Cobertura l{\'e}xica; \% de concordancia. &
 Nivel descriptivo; juicio de expertos; fichas de validaci{\'o}n. \\
 \celnivel{Espec{\'i}fico 2 (Construcci{\'o}n)} &
 {\textquestiondown}C{\'o}mo desarrollar el sistema (corpus + \emph{fine-tuning} de MMS y NLLB \sig{quy}$\to$\sig{quz} + \emph{pipeline})? &
 Desarrollar el sistema: corpus + \emph{fine-tuning} de MMS y NLLB (\sig{quy}$\to$\sig{quz}), integrados en el \emph{pipeline} \obscuatro{(Algoritmo~\ref{alg:adaptacionMT})}. &
-El \emph{fine-tuning} reduce el WER y mejora el BLEU/chrF frente a los modelos sin ajustar. &
+\obsrseis{(H2)} El \emph{fine-tuning} \obsrseis{y la adaptaci{\'o}n dialectal \sig{quy}$\to$\sig{quz}, integrados en el \emph{pipeline} ASR+MT+TTS, permiten construir un sistema funcional adaptado al dominio cl{\'i}nico}. &
 Modelo (base vs.\ ajustado); \emph{pipeline}. &
-WER; BLEU; chrF; latencia (s). &
-Nivel aplicativo; \emph{logs} autom{\'a}ticos; t / Wilcoxon (ajustado vs.\ base). \\
+\obsrseis{Sistema integrado; cobertura funcional; latencia (s)}. &
+Nivel aplicativo; \obsrseis{desarrollo e integraci{\'o}n; pruebas funcionales del \emph{pipeline}}. \\
 \celnivel{Espec{\'i}fico 3 (Validaci{\'o}n)} &
 {\textquestiondown}En qu{\'e} medida el sistema mejora la precisi{\'o}n, la voz y la comprensi{\'o}n frente a la ausencia de apoyo? &
 Evaluar la mejora en precisi{\'o}n, voz y comprensi{\'o}n en consultas simuladas. &
-Mejora significativamente la precisi{\'o}n, la voz y la comprensi{\'o}n mutua. &
+\obsrseis{\textbf{H3a:} mejora WER/BLEU/chrF/MOS sobre el \emph{baseline} sin ajustar (incl.\ ablaci{\'o}n del corpus); \textbf{H3b:} mejora la comprensi{\'o}n mutua frente a la ausencia de apoyo}. &
 Precisi{\'o}n; voz; comprensi{\'o}n; percepci{\'o}n. &
 WER/BLEU/chrF; MOS; \% de aciertos; Likert. &
-Nivel explicativo; experimental; estad{\'i}stica inferencial. \\
+Nivel explicativo; experimental; \obsrseis{estad{\'i}stica inferencial (t / Wilcoxon: ajustado vs.\ base y vs.\ sin apoyo)}. \\
 \bottomrule
 \end{tabularx}
 \arrayrulecolor{black}

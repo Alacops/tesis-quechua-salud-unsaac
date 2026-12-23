@@ -1,0 +1,113 @@
+% ##################################################################
+% CAPÍTULO V: DISCUSIÓN DE RESULTADOS
+% ##################################################################
+\clearpage
+\section{Discusi{\'o}n de resultados}
+
+\noindent\textit{Nota de encuadre.} Este cap{\'i}tulo interpreta los resultados ya medidos del
+ajuste fino (Secci{\'o}n~\ref{sec:res-finetuning}) ---ASR y MT--- y los contrasta con las metas del
+prototipo (Tabla~\ref{tab:metas}) y con la literatura. Los componentes a{\'u}n en ejecuci{\'o}n
+(adaptaci{\'o}n cl{\'i}nica \sig{quz} con ablaci{\'o}n, TTS y validaci{\'o}n cl{\'i}nica) se
+discuten en clave \emph{prospectiva}, indicando la interpretaci{\'o}n esperada y los escenarios de
+contraste.
+
+\subsection{Desempe{\~n}o t{\'e}cnico frente a las l{\'i}neas base (H3a)}
+Los resultados obtenidos respaldan el aporte central ---la adaptaci{\'o}n del \emph{pipeline} al par
+Quechua--Espa{\~n}ol--- \textbf{no} por un umbral absoluto de BLEU, sino por la \textbf{mejora
+relativa} sobre las l{\'i}neas base sin ajustar. En el reconocimiento, el ajuste fino redujo el WER
+desde el 77,8\,\% de la l{\'i}nea base nativa hasta el \textbf{21,7\,\%} sobre el conjunto de prueba
+cl{\'i}nico, por \emph{debajo} de la meta deseable (WER\,$\le 25$\,\%; Tabla~\ref{tab:metas}). En la
+traducci{\'o}n, el modelo ajustado alcanz{\'o} \textbf{18,17 BLEU / 37,67 chrF}, superando la meta
+m{\'i}nima de viabilidad (BLEU\,$\ge 10$, chrF\,$\ge 30$). Este encuadre es deliberado: el mejor
+sistema de dominio \emph{general} documentado alcanza 26,7~BLEU con un volumen de datos muy superior
+\parencite{Ortega2025260}, de modo que anclar la meta en ese valor ser{\'i}a inadecuado para un
+dominio cl{\'i}nico de bajos recursos.
+
+El contraste decisivo es con el antecedente m{\'a}s cercano ---voz quechua$\to$espa{\~n}ol,
+dominio m{\'e}dico en Cusco--- que ronda 5,91~BLEU / 24,66~chrF \parencite{QuispePalomino2026}. El
+traductor de este trabajo casi \textbf{triplica} ese BLEU (18,17 frente a 5,91), aun cuando opera
+sobre la transferencia dialectal \sig{quy} de dominio general y no sobre el dominio cl{\'i}nico
+\sig{quz}. Este resultado preliminar sugiere que la adaptaci{\'o}n dialectal y la priorizaci{\'o}n de
+la \textbf{chrF} ---m{\'a}s robusta que BLEU en lenguas morfol{\'o}gicamente aglutinantes--- pueden
+mitigar el cuello de botella del m{\'o}dulo de traducci{\'o}n que limit{\'o} a ese antecedente
+(Tabla~\ref{tab:comparativa}). La confirmaci{\'o}n definitiva de \obsrseis{H3a} requiere completar la
+adaptaci{\'o}n cl{\'i}nica \sig{quz} y el experimento de ablaci{\'o}n, actualmente en ejecuci{\'o}n.
+
+Una \textbf{ablaci{\'o}n dialectal preliminar} (Tabla~\ref{tab:res-ablacion-dial}) aporta evidencia
+directa sobre d{\'o}nde reside el techo del traductor. Bajo condiciones id{\'e}nticas, a{\~n}adir
+$\approx$136\,k pares de la variedad de Cusco de \emph{dominio general} (\sig{quz} de JW300) al
+corpus \sig{quy} dej{\'o} la m{\'e}trica pr{\'a}cticamente inalterada sobre el test de Ayacucho
+($-$0,11 BLEU / $-$0,21 chrF). Le{\'i}do junto con el modesto +1,56 BLEU que rindi{\'o} cuadruplicar
+el corpus general, el patr{\'o}n es consistente: ni el volumen ni la variedad general ---sino el
+\textbf{dominio cl{\'i}nico}--- gobiernan la mejora. El hallazgo \emph{no} contradice la hip{\'o}tesis
+de adaptaci{\'o}n dialectal: simplemente no puede medirla, pues no existe a{\'u}n un \emph{benchmark}
+cl{\'i}nico \sig{quz} sobre el cual el aporte de Cusco se har{\'i}a visible. Esa ausencia justifica,
+de forma emp{\'i}rica, el corpus cl{\'i}nico curado que esta tesis propone construir.
+
+\subsection{El cuello de botella de la cascada}
+En una arquitectura en cascada ASR$\to$MT$\to$TTS, el error se \textbf{propaga}: una
+transcripci{\'o}n con WER alto degrada la traducci{\'o}n aguas abajo. Los resultados medidos son
+coherentes con esta din{\'a}mica y con la literatura: el ASR ajustado ya opera con un WER bajo
+(21,7\,\%), mientras que el m{\'o}dulo de traducci{\'o}n ---pese a triplicar al antecedente--- se
+mantiene en valores de BLEU moderados, lo que lo se{\~n}ala como el componente que concentra la mayor
+oportunidad de mejora, en l{\'i}nea con lo reportado por \textcite{QuispePalomino2026}. El protocolo
+contempla medir la chrF con la entrada contaminada por ruido del ASR (componente~(E) del
+Algoritmo~\ref{alg:adaptacionMT}); de confirmarse que la traducci{\'o}n concentra la ca{\'i}da de
+desempe{\~n}o, quedar{\'i}a justificado haber concentrado el aporte precisamente en ese componente.
+
+\subsection{Modelo de lenguaje \emph{n}-grama: un resultado negativo informativo}
+Se evalu{\'o}, como v{\'i}a de mejora sin reentrenar el modelo ac{\'u}stico, la decodificaci{\'o}n con
+un modelo de lenguaje \emph{n}-grama (KenLM) acoplado por haz. El barrido de sus pesos
+(Tabla~\ref{tab:res-lm}) arroj{\'o} un \textbf{resultado negativo pero informativo}: ninguna
+configuraci{\'o}n mejor{\'o} la decodificaci{\'o}n voraz. El an{\'a}lisis revel{\'o} que la causa no es
+ling{\"u}{\'i}stica sino \textbf{instrumental} ---incluso con peso nulo del modelo de lenguaje el
+decodificador por haz ya degrada el WER---: el alfabeto del modelo MMS, con \emph{tokens} de m{\'a}s
+de un car{\'a}cter y marcadores especiales, no es compatible con el esquema por car{\'a}cter que
+espera la biblioteca de decodificaci{\'o}n. El reconocedor opera, por tanto, con decodificaci{\'o}n
+voraz, y la integraci{\'o}n de un modelo de lenguaje ---previa adecuaci{\'o}n del alfabeto o un
+decodificador compatible con subpalabras--- queda como trabajo futuro. Reportar expl{\'i}citamente
+este resultado negativo evita atribuir err{\'o}neamente a la lengua una limitaci{\'o}n de la
+herramienta.
+
+\subsection{Atribuci{\'o}n de la ganancia: an{\'a}lisis de ablaci{\'o}n}
+La ablaci{\'o}n de componentes del m{\'e}todo (segmentaci{\'o}n morfol{\'o}gica, transferencia
+dialectal \sig{quy}$\to$\sig{quz}, retrotraducci{\'o}n y robustez a ruido) permitir{\'a} atribuir
+la mejora a una causa concreta y no a un efecto agregado. La hip{\'o}tesis de trabajo es que la
+\textbf{transferencia dialectal} produzca la mayor ca{\'i}da de chrF al desactivarse, seguida de
+la calidad del corpus cl{\'i}nico. Esto ser{\'i}a coherente con que el d{\'e}ficit de los
+antecedentes nacionales se explica m{\'a}s por datos cl{\'i}nicos escasos y ruidosos que por la
+arquitectura del modelo. El hecho de que la transferencia dialectal \sig{quy} ya produzca, por
+s{\'i} sola, un BLEU que triplica al antecedente es un indicio temprano a favor de esa
+hip{\'o}tesis, que la ablaci{\'o}n en ejecuci{\'o}n deber{\'a} cuantificar.
+
+\subsection{Validaci{\'o}n cl{\'i}nica (H3b): m{\'a}s all{\'a} de la m{\'e}trica autom{\'a}tica}
+Las m{\'e}tricas autom{\'a}ticas (BLEU, chrF) no distinguen un error inocuo de uno con
+consecuencias cl{\'i}nicas ---como ilustr{\'o} el demostrador, donde una transcripci{\'o}n err{\'o}nea
+lleg{\'o} a \emph{invertir} el mensaje cl{\'i}nico (Secci{\'o}n~\ref{sec:demostrador-brechas})---. Por
+eso la \textbf{tasa de preservaci{\'o}n cl{\'i}nica} ($\ge 80$\,\%) y la comprensi{\'o}n mutua
+(escalas Likert y porcentaje de aciertos) son el criterio que mejor responde a la pregunta de fondo:
+\emph{¿el sistema ayuda a que m{\'e}dico y paciente se entiendan?} Un sistema con chrF moderada pero
+alta preservaci{\'o}n cl{\'i}nica ser{\'i}a preferible ---para este dominio--- a uno con mejor BLEU
+que distorsione t{\'e}rminos cr{\'i}ticos. La reducci{\'o}n ya lograda del WER es una condici{\'o}n
+favorable para esta validaci{\'o}n, pues limita la propagaci{\'o}n de error hacia la traducci{\'o}n.
+En este punto la tesis se distingue de los antecedentes puramente t{\'e}cnicos.
+
+\subsection{Calidad de la voz sintetizada (TTS)}
+El componente de s{\'i}ntesis opera, por ahora, como l{\'i}nea base nativa (MMS-TTS \sig{quz}); su
+ajuste fino y la medici{\'o}n del MOS est{\'a}n en ejecuci{\'o}n. Un MOS~$\ge 3{,}5$ (meta m{\'i}nima;
+Tabla~\ref{tab:metas}) se interpretar{\'i}a como inteligibilidad suficiente para el apoyo cl{\'i}nico,
+sin pretender igualar los valores de MOS cercanos a 4,9 reportados en s{\'i}ntesis de quechua chanka
+\parencite{HuamanCuro2026}, obtenidos sobre un sistema monoling{\"u}e y no en una cascada
+bidireccional por voz.
+
+\subsection{Limitaciones}
+Se identifican cuatro limitaciones. Primera, los resultados de traducci{\'o}n corresponden a la
+transferencia dialectal \sig{quy} de dominio \emph{general}; la medici{\'o}n sobre el dominio
+cl{\'i}nico \sig{quz} ---el objetivo--- est{\'a} en curso, por lo que las cifras actuales deben
+leerse como una \textbf{base} y no como el desempe{\~n}o cl{\'i}nico final. Segunda, la escasez y el
+posible desbalance del corpus cl{\'i}nico por escenario, que podr{\'i}a sesgar el desempe{\~n}o hacia
+los di{\'a}logos m{\'a}s frecuentes, agravado por el fuerte desbalance de g{\'e}nero del corpus de voz
+(Secci{\'o}n~\ref{sec:eda-anatomia}). Tercera, la variabilidad dialectal del quechua de Cusco frente a
+los datos de entrenamiento disponibles. Cuarta, el car{\'a}cter de prototipo del sistema, concebido
+como herramienta de apoyo bajo supervisi{\'o}n humana y no como sustituto del juicio del profesional
+de salud. Estas limitaciones orientan el trabajo futuro m{\'a}s que invalidar la propuesta.

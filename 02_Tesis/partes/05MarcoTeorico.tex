@@ -159,6 +159,27 @@ traducci{\'o}n autom{\'a}tica de prop{\'o}sito general por un corpus validado po
 As{\'i}, el presente trabajo no repite la comparaci{\'o}n ya realizada, sino que resuelve las
 limitaciones que aquella dej{\'o} abiertas.}
 
+\begin{table}[H]
+\centering
+\caption{\obsrseis{Comparaci{\'o}n de antecedentes frente a esta tesis (m{\'e}tricas y dominio).}}
+\label{tab:comparativa}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.1cm} >{\raggedright\arraybackslash}p{1.35cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\hdr{Autor (a{\~n}o)} & \hdr{Modelo / sistema} & \hdr{Dataset / dominio} & \hdr{M{\'e}tricas} & \hdr{Resultado principal} \\
+\midrule
+\textcite{Ortega2025260} & Cascada MMS+NLLB (QUESPA) & Voz QU--ES, general & BLEU & 26.7 BLEU (incorpora \sig{quz} en 2025) \\
+\textcite{Zevallos202061} & ASR (HMM/HTK) & Voz quechua, general & WER & 12.70\,\% WER \\
+\textcite{HuamanCuro2026} & TTS neuronal & Quechua chanka & MOS & MOS hasta 4.9 \\
+\textcite{CuevaMedina2024} & NMT + BERT & Texto QU--ES, general & BLEU/chrF & BLEU 15.47 (ajustado) \\
+\textcite{QuispePalomino2026} & Cascada ASR+NLLB & Voz QU$\to$ES, m{\'e}dico (Cusco) & BLEU/chrF & 5.91 BLEU / 24.66 chrF (una direcci{\'o}n) \\
+\midrule
+\textbf{Esta tesis} & Cascada MMS+NLLB bidireccional (adaptaci{\'o}n \sig{quy}$\to$\sig{quz}) & Voz QU$\leftrightarrow$ES, cl{\'i}nico (Cusco, \sig{quz}) & WER, BLEU, chrF, MOS, preserv.\ cl{\'i}nica & \emph{Meta prevista:} WER $\le$35\,\%, chrF $\ge$30, BLEU $\ge$10, MOS $\ge$3.5, preservaci{\'o}n $\ge$80\,\% \\
+\bottomrule
+\end{tabularx}
+\notaAPA{\obsrseis{Elaboraci{\'o}n propia. Se emplean las mismas m{\'e}tricas que los antecedentes (WER, BLEU, chrF, MOS), ancladas al dominio cl{\'i}nico del par Quechua--Espa{\~n}ol. La fila ``Esta tesis'' recoge las \emph{metas previstas} (Tabla~\ref{tab:metas}), pues la validaci{\'o}n a{\'u}n no se ejecuta; los valores de los antecedentes de dominio general (p.\,ej.\ 26.7 BLEU) no son directamente comparables con el dominio cl{\'i}nico de bajo recurso.}}
+\end{table}
+
 \subsection{Fundamentos te{\'o}ricos}
 
 \subsubsection{Tecnolog{\'i}as del habla y traducci{\'o}n autom{\'a}tica neuronal}
@@ -225,7 +246,7 @@ y los par{\'a}metros se actualizan por descenso de gradiente
 $\theta \leftarrow \theta - \eta\,\nabla_{\theta}\mathcal{L}(\theta)$, con tasa de aprendizaje $\eta$.
 De este modo, el ajuste reorienta la distribuci{\'o}n del modelo hacia el vocabulario cl{\'i}nico y la
 variante \sig{quz}; esta es la base te{\'o}rica que explica la reducci{\'o}n esperada del WER y la
-mejora de BLEU/chrF postuladas en la hip{\'o}tesis H2.
+mejora de BLEU/chrF postuladas en la hip{\'o}tesis \obsrseis{H3a}.
 \end{bloqueNuevo}
 
 \subsubsection{Arquitectura en cascada ASR$\to$MT$\to$TTS}

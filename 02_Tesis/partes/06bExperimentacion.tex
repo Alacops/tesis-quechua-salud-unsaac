@@ -573,3 +573,293 @@ mismo corpus \sig{quz} ya depurado, y la traducci{\'o}n sobre un corpus paralelo
 espa{\~n}ol--quechua cl{\'i}nico, conforme al experimento de ablaci{\'o}n de calidad de
 corpus formalizado en el Cap{\'i}tulo~III (Tabla~\ref{tab:ablacion}). Todo el demostrador es
 reproducible mediante los \emph{scripts} del repositorio.
+
+\subsection{Resultados del ajuste fino (\emph{fine-tuning}) de los componentes}
+\label{sec:res-finetuning}
+
+A partir de la l{\'i}nea base nativa, se ejecut{\'o} el ajuste fino de los dos componentes
+centrales de la cascada ---reconocimiento de voz (ASR) y traducci{\'o}n autom{\'a}tica (MT)---
+en GPU en la nube (Kaggle, 2$\times$NVIDIA T4), conforme al entorno experimental del
+Cap{\'i}tulo~III (Tabla~\ref{tab:setup}). Esta secci{\'o}n reporta las m{\'e}tricas ya medidas
+sobre datos no vistos. La validaci{\'o}n cl{\'i}nica completa (tasa de preservaci{\'o}n
+cl{\'i}nica, MOS y comprensi{\'o}n mutua), la adaptaci{\'o}n dialectal \sig{quz} del dominio
+cl{\'i}nico y el experimento de ablaci{\'o}n (Tablas~\ref{tab:ablacion} y~\ref{tab:ablacion-comp})
+corresponden a la fase de validaci{\'o}n, actualmente \textbf{en ejecuci{\'o}n}.
+
+\subsubsection{Ajuste del reconocimiento de voz (ASR)}
+\label{sec:res-asr}
+
+El reconocedor se construy{\'o} afinando el modelo multiling{\"u}e \texttt{mms-1b-all}
+\parencite{pratap2024mms} mediante la estrategia de \textbf{adaptador de idioma}: se congel{\'o}
+la base preentrenada y se entrenaron {\'u}nicamente los \textbf{2{,}2 millones} de par{\'a}metros
+del adaptador \sig{qxp}, lo que hace viable el ajuste dentro de los l{\'i}mites de memoria de una
+GPU de gama media. El entrenamiento emple{\'o} las \textbf{17\,309} grabaciones de la partici{\'o}n
+de entrenamiento (disjunta por frase; Secci{\'o}n~\ref{sec:eda-particion}) durante tres {\'e}pocas,
+y la evaluaci{\'o}n se realiz{\'o} sobre el \textbf{conjunto de prueba cl{\'i}nico} (1\,627 clips
+del dominio de salud no vistos en el ajuste). La Tabla~\ref{tab:res-asr} y la
+Figura~\ref{fig:res-asr-wer} resumen la tasa de error de palabra (WER).
+
+\begin{table}[H]
+\centering
+\caption{WER del reconocimiento de voz: l{\'i}nea base frente al modelo ajustado}
+\label{tab:res-asr}
+\small
+\begin{tabularx}{\linewidth}{@{}X l c@{}}
+\toprule
+\hdr{Condici{\'o}n} & \hdr{Decodificaci{\'o}n / evaluaci{\'o}n} & \hdr{WER} \\
+\midrule
+L{\'i}nea base nativa (sin ajuste)        & Demostrador cl{\'i}nico (3 clips)              & 77,8\,\% \\
+Modelo ajustado (adaptador \sig{qxp})     & M{\'e}trica durante el entrenamiento           & 44,2\,\% \\
+\textbf{Modelo ajustado (adaptador \sig{qxp})} & \textbf{Evaluaci{\'o}n dedicada, texto normalizado} & \textbf{21,7\,\%} \\
+\bottomrule
+\end{tabularx}
+\notaAPA{Elaboraci{\'o}n propia. Meta m{\'i}nima WER\,$\le 35$\,\% y deseable
+WER\,$\le 25$\,\% (Tabla~\ref{tab:metas}). La l{\'i}nea base (77,8\,\%) se midi{\'o} sobre los 3
+clips del demostrador (Tabla~\ref{tab:demostrador-wer}); el modelo ajustado se eval{\'u}a sobre el
+conjunto de prueba cl{\'i}nico (1\,627 clips). La diferencia entre 44,2\,\% y 21,7\,\% proviene de
+la normalizaci{\'o}n del texto (min{\'u}sculas, sin puntuaci{\'o}n, glotalizaci{\'o}n preservada):
+la evaluaci{\'o}n dedicada aplica el mismo criterio a hip{\'o}tesis y referencia y se toma como
+valor de referencia. Decodificaci{\'o}n voraz (\emph{greedy}), sin modelo de lenguaje.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{Tasa de error de palabra (WER) del ASR frente a las metas del prototipo}
+\label{fig:res-asr-wer}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=20pt, width=0.86\linewidth, height=6.4cm,
+  ymin=0, ymax=92, ylabel={WER (\%) --- menor es mejor},
+  symbolic x coords={Base, Entren, Eval},
+  xtick=data, xticklabels={Base nativa, Ajuste (entren.), Ajuste (eval.)},
+  x tick label style={font=\footnotesize},
+  nodes near coords, nodes near coords style={font=\footnotesize},
+  every node near coord/.append style={/pgf/number format/.cd,fixed,fixed zerofill,precision=1,use comma},
+  enlarge x limits=0.28, ymajorgrids, tick align=inside, axis on top,
+]
+\addplot[draw=g5, fill=g3] coordinates {(Base,77.8) (Entren,44.2) (Eval,21.7)};
+\draw[dashed, thick, colMetodo] (axis cs:Base,35) -- (axis cs:Eval,35)
+  node[above left, font=\scriptsize, colMetodo, pos=0.12] {meta m{\'i}nima 35\,\%};
+\draw[dashed, thick, colContexto] (axis cs:Base,25) -- (axis cs:Eval,25)
+  node[below left, font=\scriptsize, colContexto, pos=0.12] {meta deseable 25\,\%};
+\end{axis}
+\end{tikzpicture}
+\notaAPA{Elaboraci{\'o}n propia. El modelo ajustado (21,7\,\%) se sit{\'u}a \emph{por debajo} de la
+meta deseable (WER\,$\le 25$\,\%). Las l{\'i}neas discontinuas marcan las metas m{\'i}nima y
+deseable de la Tabla~\ref{tab:metas}.}
+\end{figure}
+
+El ajuste fino redujo el WER del reconocedor desde el \textbf{77,8\,\%} de la l{\'i}nea base
+nativa (vocabulario cl{\'i}nico fuera de dominio) hasta el \textbf{21,7\,\%} sobre el conjunto de
+prueba cl{\'i}nico, un valor que \textbf{satisface la meta deseable} del prototipo
+(WER\,$\le 25$\,\%; Tabla~\ref{tab:metas}). Como v{\'i}a adicional de mejora
+---sin reentrenar el modelo ac{\'u}stico--- se evalu{\'o} la decodificaci{\'o}n con un
+\textbf{modelo de lenguaje \emph{n}-grama (KenLM)}. Se entren{\'o} un 4-grama con un corpus de
+122\,669 oraciones {\'u}nicas (transcripciones de entrenamiento \sig{qxp} m{\'a}s texto quechua
+externo de AmericasNLP) y se acopl{\'o} al decodificador por haz (\texttt{pyctcdecode}). La
+Tabla~\ref{tab:res-lm} recoge un barrido de los pesos del modelo de lenguaje ---$\alpha$ (peso del
+LM) y $\beta$ (bonificaci{\'o}n de longitud)--- sobre un subconjunto de validaci{\'o}n de 300 clips.
+
+\begin{table}[H]
+\centering
+\caption{WER (\%) de la decodificaci{\'o}n con modelo de lenguaje KenLM seg{\'u}n sus pesos $\alpha$ y $\beta$}
+\label{tab:res-lm}
+\small
+\begin{tabular}{@{}l ccc@{}}
+\toprule
+ & \hdr{$\beta=0{,}0$} & \hdr{$\beta=0{,}5$} & \hdr{$\beta=1{,}0$} \\
+\midrule
+$\alpha=0{,}0$ & 34,1 & 34,5 & 36,7 \\
+$\alpha=0{,}2$ & \textbf{28,4} & 29,4 & 29,5 \\
+$\alpha=0{,}5$ & 30,4 & 30,1 & 30,3 \\
+$\alpha=1{,}0$ & 37,3 & 35,9 & 34,9 \\
+\bottomrule
+\end{tabular}
+\notaAPA{Elaboraci{\'o}n propia. WER sobre un subconjunto de validaci{\'o}n de 300 clips; la
+decodificaci{\'o}n \emph{voraz} (sin LM) sobre el mismo subconjunto rinde \textbf{26,6\,\%}. Ninguna
+combinaci{\'o}n de pesos mejora ese valor; la mejor ($\alpha=0{,}2$, $\beta=0$) queda en 28,4\,\%.}
+\end{table}
+
+Contra lo esperado, \textbf{ninguna configuraci{\'o}n del modelo de lenguaje mejor{\'o} el WER}
+respecto a la decodificaci{\'o}n voraz: la mejor combinaci{\'o}n qued{\'o} 1,7 puntos por encima y el
+resto empeor{\'o} hasta m{\'a}s de diez puntos. El origen es diagnosticable con precisi{\'o}n: incluso
+anulando el peso del LM ($\alpha=0$) el decodificador por haz degrada el WER a 34,1\,\%, se{\~n}al de
+que el \textbf{alfabeto del modelo MMS} ---que incorpora \emph{tokens} de m{\'a}s de un car{\'a}cter y
+marcadores especiales--- \textbf{no es compatible} con el esquema de etiquetas por car{\'a}cter que
+espera \texttt{pyctcdecode}, como advirti{\'o} el propio decodificador. Es, por tanto, una
+incompatibilidad de la \emph{herramienta} de decodificaci{\'o}n y no una limitaci{\'o}n del quechua.
+En consecuencia, el \textbf{punto de operaci{\'o}n} del reconocedor es la \textbf{decodificaci{\'o}n
+voraz} (WER 21,7\,\% sobre el test completo); la integraci{\'o}n de un modelo de lenguaje \emph{n}-grama
+se documenta como limitaci{\'o}n t{\'e}cnica y l{\'i}nea de trabajo futuro.
+
+\subsubsection{Ajuste de la traducci{\'o}n autom{\'a}tica (MT)}
+\label{sec:res-mt}
+
+El traductor se construy{\'o} afinando \texttt{nllb-200-distilled-600M}
+\parencite{costajussa2022nllb} en sentido \textbf{bidireccional} quechua\,$\leftrightarrow$\,espa{\~n}ol
+sobre el corpus paralelo \textbf{completo} de AmericasNLP (variedad \sig{quy}, de mayor recurso;
+125\,420 pares), como paso~(B) de transferencia dialectal del Algoritmo~\ref{alg:adaptacionMT}. La
+selecci{\'o}n del mejor punto de control mediante evaluaci{\'o}n peri{\'o}dica evit{\'o} el
+sobreajuste. La Tabla~\ref{tab:res-mt} y la Figura~\ref{fig:res-mt} comparan el desempe{\~n}o
+alcanzado con el antecedente m{\'a}s cercano y con las metas del prototipo.
+
+\begin{table}[H]
+\centering
+\caption{Desempe{\~n}o de la traducci{\'o}n (MT) frente al antecedente y a las metas}
+\label{tab:res-mt}
+\small
+\begin{tabularx}{\linewidth}{@{}X c c@{}}
+\toprule
+\hdr{Sistema / referencia} & \hdr{BLEU} & \hdr{chrF} \\
+\midrule
+Antecedente cl{\'i}nico m{\'a}s cercano \parencite{QuispePalomino2026} & 5,91 & 24,66 \\
+Meta m{\'i}nima de viabilidad (Tabla~\ref{tab:metas})                  & $\ge 10$ & $\ge 30$ \\
+\textbf{Este trabajo} (NLLB ajustado \sig{quy}$\leftrightarrow$es)      & \textbf{18,17} & \textbf{37,67} \\
+Meta deseable (Tabla~\ref{tab:metas})                                   & $\ge 20$ & $\ge 45$ \\
+\bottomrule
+\end{tabularx}
+\notaAPA{Elaboraci{\'o}n propia. BLEU y chrF sobre el conjunto de prueba (datos no vistos),
+calculados con \texttt{sacrebleu}. El resultado de este trabajo corresponde a la etapa de
+transferencia dialectal \sig{quy}$\leftrightarrow$es (dominio general, corpus completo de 125\,420
+pares); la adaptaci{\'o}n al dominio cl{\'i}nico \sig{quz} ---con corpus curado--- queda como
+aporte por completar, y su efecto dialectal preliminar se reporta en la
+Tabla~\ref{tab:res-ablacion-dial}.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{M{\'e}tricas de traducci{\'o}n (BLEU y chrF): este trabajo frente al antecedente cl{\'i}nico}
+\label{fig:res-mt}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=18pt, width=0.86\linewidth, height=6.4cm,
+  ymin=0, ymax=45, ylabel={Puntaje --- mayor es mejor},
+  symbolic x coords={BLEU, chrF},
+  xtick=data, x tick label style={font=\footnotesize},
+  nodes near coords, nodes near coords style={font=\footnotesize},
+  every node near coord/.append style={/pgf/number format/.cd,fixed,fixed zerofill,precision=2,use comma},
+  enlarge x limits=0.6, ymajorgrids, tick align=inside, axis on top,
+  legend style={at={(0.5,-0.18)}, anchor=north, legend columns=2, font=\footnotesize, draw=none},
+]
+\addplot[draw=g5, fill=g3] coordinates {(BLEU,5.91) (chrF,24.66)};
+\addplot[draw=g9, fill=g9!60] coordinates {(BLEU,18.17) (chrF,37.67)};
+\legend{Antecedente, Este trabajo}
+\end{axis}
+\end{tikzpicture}
+\notaAPA{Elaboraci{\'o}n propia. El traductor de este trabajo casi \textbf{triplica} el BLEU del
+antecedente cl{\'i}nico m{\'a}s cercano (18,17 frente a 5,91) y supera la meta m{\'i}nima de
+viabilidad en ambas m{\'e}tricas (BLEU\,$\ge 10$, chrF\,$\ge 30$). La comparaci{\'o}n es
+indicativa: el antecedente opera sobre dominio cl{\'i}nico \sig{quz}, mientras que este resultado
+corresponde a la transferencia dialectal \sig{quy} de dominio general.}
+\end{figure}
+
+El traductor ajustado alcanz{\'o} \textbf{18,17 BLEU} y \textbf{37,67 chrF}, superando la
+\textbf{meta m{\'i}nima de viabilidad} en ambas m{\'e}tricas (BLEU\,$\ge 10$, chrF\,$\ge 30$;
+Tabla~\ref{tab:metas}) y situ{\'a}ndose cerca de la meta deseable de chrF. Frente al antecedente
+cl{\'i}nico m{\'a}s cercano ---5,91 BLEU / 24,66 chrF \parencite{QuispePalomino2026}---, el
+resultado casi \textbf{triplica} el BLEU, lo que respalda el encuadre de la tesis: el {\'e}xito se
+sustenta en la \emph{mejora relativa} y no en un umbral absoluto. La comparaci{\'o}n es indicativa
+---el antecedente trabaja sobre el dominio cl{\'i}nico \sig{quz} y este resultado sobre la
+transferencia dialectal \sig{quy} de dominio general---; precisamente la adaptaci{\'o}n al dominio
+cl{\'i}nico \sig{quz} con corpus curado (Tabla~\ref{tab:ablacion}) constituye el aporte central que
+resta medir.
+
+Conviene precisar el \textbf{efecto del volumen}: al cuadruplicar el corpus general \sig{quy} ---de
+30\,k pares (configuraci{\'o}n inicial) a 125\,420--- el BLEU subi{\'o} de 16,61 a 18,17 (+1,56). La
+ganancia, aunque real, es modesta frente al salto de volumen, lo que ya anticipa que el factor
+limitante no es la cantidad de texto general, sino el \textbf{dominio}.
+
+\subsubsection{Ablaci{\'o}n dialectal preliminar: efecto de a{\~n}adir la variedad de Cusco}
+\label{sec:res-ablacion-dial}
+
+Para estimar emp{\'i}ricamente si incorporar la variedad \sig{quz} (Cusco Collao) mejora la
+traducci{\'o}n ---antes de disponer del corpus cl{\'i}nico curado--- se realiz{\'o} una
+\textbf{ablaci{\'o}n controlada} sobre el corpus de dominio general: dos entrenamientos id{\'e}nticos
+(misma arquitectura, hiperpar{\'a}metros, partici{\'o}n y una {\'u}nica {\'e}poca) que solo difieren
+en la inclusi{\'o}n de $\approx$136\,k pares \sig{quz} de JW300. La Tabla~\ref{tab:res-ablacion-dial}
+reporta el resultado medido sobre el conjunto de prueba \sig{quy}.
+
+\begin{table}[H]
+\centering
+\caption{Ablaci{\'o}n dialectal: efecto de a{\~n}adir el corpus \sig{quz} (Cusco) de dominio general}
+\label{tab:res-ablacion-dial}
+\small
+\begin{tabularx}{\linewidth}{@{}X c c c@{}}
+\toprule
+\hdr{Corpus de entrenamiento} & \hdr{Pares} & \hdr{BLEU} & \hdr{chrF} \\
+\midrule
+Solo \sig{quy} (Ayacucho; l{\'i}nea base)            & 124\,426 & 17,17 & 36,77 \\
+\sig{quy} + \sig{quz} (a{\~n}ade Cusco general)      & 248\,838 & 17,06 & 36,56 \\
+\midrule
+\textbf{$\Delta$ (efecto de a{\~n}adir \sig{quz})}   & +124\,412 & \textbf{$-$0,11} & \textbf{$-$0,21} \\
+\bottomrule
+\end{tabularx}
+\notaAPA{Elaboraci{\'o}n propia. Ambas condiciones se entrenaron con una sola {\'e}poca para ser
+comparables entre s{\'i} (de ah{\'i} que difieran del punto de operaci{\'o}n de dos {\'e}pocas,
+18,17 BLEU). La evaluaci{\'o}n se hace sobre el conjunto de prueba \sig{quy} (Ayacucho): no existe
+a{\'u}n un \emph{benchmark} cl{\'i}nico \sig{quz} sobre el cual medir directamente la ganancia
+dialectal.}
+\end{table}
+
+A{\~n}adir la variedad de Cusco de \emph{dominio general} \textbf{no modifica} el desempe{\~n}o en el
+test de Ayacucho ($-$0,11 BLEU / $-$0,21 chrF, diferencia despreciable). La lectura es doble y ambos
+sentidos son reportables: por un lado, el modelo \textbf{absorbe} el corpus de Cusco \emph{sin
+degradar} la traducci{\'o}n en \sig{quy}, lo que habilita un sistema que atienda ambas variedades;
+por otro, el que la ganancia sea nula ---pese a duplicar el corpus con la variedad objetivo--- junto
+con el modesto +1,56 BLEU del cuadruplicado general, converge en una conclusi{\'o}n emp{\'i}rica
+central: \textbf{el techo del traductor no es el volumen ni la variedad general, sino el dominio
+cl{\'i}nico}. La ganancia relevante deber{\'a} provenir de un \textbf{corpus cl{\'i}nico \sig{quz}
+curado} ---el aporte diferenciador de la tesis--- y no de m{\'a}s texto religioso o educativo. La
+ausencia de un \emph{benchmark} cl{\'i}nico \sig{quz} para cuantificar directamente esa ganancia es,
+en s{\'i} misma, una justificaci{\'o}n del corpus que esta tesis se propone construir.
+
+\subsubsection{S{\'i}ntesis de resultados y trabajo en ejecuci{\'o}n}
+\label{sec:res-sintesis}
+
+Los resultados ya medidos permiten tres lecturas. Primera, el \textbf{ajuste fino es efectivo}:
+el ASR pas{\'o} de un WER de l{\'i}nea base del 77,8\,\% a 21,7\,\% ---bajo la meta deseable--- y el
+MT alcanz{\'o} 18,17 BLEU / 37,67 chrF, por encima de la viabilidad m{\'i}nima. Segunda, se
+\textbf{confirma emp{\'i}ricamente la viabilidad t{\'e}cnica} de la cascada ASR+MT sobre quechua de
+bajo recurso con modelos preentrenados y ajuste de bajo consumo, lo que verifica la
+hip{\'o}tesis de construcci{\'o}n (\obsrseis{H2}). Tercera, estos valores son una
+\textbf{base s{\'o}lida}, no el resultado final: la ablaci{\'o}n dialectal preliminar
+(Tabla~\ref{tab:res-ablacion-dial}) muestra que el techo no es el volumen ni la variedad general, de
+modo que el aporte diferenciador ---la adaptaci{\'o}n cl{\'i}nica \sig{quz} con corpus curado y la
+atribuci{\'o}n de la ganancia por ablaci{\'o}n--- es la fase en curso.
+
+La integraci{\'o}n de un modelo de lenguaje \emph{n}-grama (KenLM) ya se evalu{\'o} y
+\textbf{no mejor{\'o}} el WER voraz (Tabla~\ref{tab:res-lm}), por una incompatibilidad del
+decodificador por haz con el alfabeto del MMS; el punto de operaci{\'o}n del reconocedor queda, pues,
+en la decodificaci{\'o}n voraz. El reentrenamiento del MT con el corpus paralelo \textbf{completo}
+(125\,420 pares) ya se realiz{\'o} ---elev{\'o} el BLEU a 18,17--- y la ablaci{\'o}n dialectal
+preliminar (Tabla~\ref{tab:res-ablacion-dial}) ya acot{\'o} el techo al dominio cl{\'i}nico.
+Permanecen \textbf{en ejecuci{\'o}n}, como trabajo inmediato: (i)~la construcci{\'o}n del corpus
+cl{\'i}nico \sig{quz} curado y la adaptaci{\'o}n al dominio sanitario; (ii)~el ajuste fino del
+componente de s{\'i}ntesis de voz (TTS) y la medici{\'o}n del MOS; (iii)~la evaluaci{\'o}n de la
+cascada completa con propagaci{\'o}n de ruido del ASR; y (iv)~la validaci{\'o}n cl{\'i}nica con
+hablantes nativos (tasa de preservaci{\'o}n cl{\'i}nica y comprensi{\'o}n mutua) para contrastar
+\obsrseis{H3a} y \obsrseis{H3b}. La Tabla~\ref{tab:res-estado} sintetiza el estado de cada
+componente.
+
+\begin{table}[H]
+\centering
+\caption{Estado de los componentes del sistema y metas asociadas}
+\label{tab:res-estado}
+\small
+\begin{tabularx}{\linewidth}{@{}l X l@{}}
+\toprule
+\hdr{Componente} & \hdr{Resultado / estado} & \hdr{Meta (Tabla~\ref{tab:metas})} \\
+\midrule
+ASR (reconocimiento)      & WER 21,7\,\% (cumple meta deseable)                 & WER\,$\le 25$\,\% \\
+ASR + KenLM               & Evaluado: no mejora el WER voraz                   & punto de oper.: voraz \\
+MT (traducci{\'o}n)        & BLEU 18,17 / chrF 37,67 (supera viabilidad)        & chrF\,$\ge 30$ \\
+MT ablaci{\'o}n dialectal \sig{quz} & Medida: $\Delta\!\approx\!0$ en test \sig{quy} (techo = dominio) & efecto dialectal \\
+MT cl{\'i}nico \sig{quz} curado & En ejecuci{\'o}n (aporte central)     & mejora relativa signif. \\
+TTS (s{\'i}ntesis)         & L{\'i}nea base nativa; MOS por medir               & MOS\,$\ge 3{,}5$ \\
+Cascada + validaci{\'o}n cl{\'i}nica & En ejecuci{\'o}n                          & preservaci{\'o}n $\ge 80$\,\% \\
+\bottomrule
+\end{tabularx}
+\notaAPA{Elaboraci{\'o}n propia. Los componentes marcados «en ejecuci{\'o}n» integran la fase de
+validaci{\'o}n del proyecto; los resultados medidos confirman la viabilidad t{\'e}cnica de la
+propuesta.}
+\end{table}

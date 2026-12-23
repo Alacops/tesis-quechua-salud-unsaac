@@ -6,12 +6,14 @@
 %          Transformers para la atencion medica en Cusco.
 %
 %  Estructura por capitulos (plantilla UNSAAC):
-%    I.   Introduccion (sistema de 6 bloques)   -> 04AspectosGenerales
+%    I.   Introduccion (embudo del asesor: 6 bloques -> 8 subsecciones,     -> 04AspectosGenerales
+%         con propuesta/objetivos desdoblados en 1.5/1.6 y + 1.7 Justificacion)
 %    II.  Marco teorico y estado del arte        -> 05MarcoTeorico
 %    III. Metodologia de la investigacion        -> 06Metodologia
 %    IV.  Experimentacion y Resultados (EDA)      -> 06bExperimentacion
-%    V.   Estudio de factibilidad                -> 07Factibilidad
-%    VI.  Aspectos administrativos               -> 08Administrativos
+%    V.   Discusion (prospectiva) de resultados   -> 06cDiscusion
+%    VI.  Estudio de factibilidad                -> 07Factibilidad
+%    VII. Aspectos administrativos               -> 08Administrativos
 %    + Bibliografia y Anexos                      -> 09, 10
 %
 %  Compilar:  pdflatex main -> biber main -> pdflatex main -> pdflatex main
@@ -34,18 +36,26 @@
 \begin{document}
 
 % ---- Preliminares (siempre \input: no son capitulos) ----
-\input{partes/01caratula.tex}        % Caratula
+\input{partes/01caratula.tex}        % Caratula (Trabajo de Investigacion - Bachiller)
 \input{partes/01bDedicatoria.tex}    % Dedicatoria
+\input{partes/01cAgradecimiento.tex} % Agradecimiento (Anexo 3 de la directiva)
 \input{partes/02resumen.tex}         % Resumen y Abstract
 \input{partes/03indices.tex}         % Indices, glosario, abreviaturas
 
 % ---- Cuerpo (\include -> compilables por separado) ----
+% Estructura conforme a la Directiva de Convalidacion (Art. 7 y Anexo 3):
+%   Cap. I Introduccion - II Marco teorico - III Metodologia - IV Resultados y
+%   Discusion - Conclusiones - Recomendaciones - Referencias - Anexos.
 \include{partes/04AspectosGenerales}  % Cap. I  - Introduccion
 \include{partes/05MarcoTeorico}       % Cap. II - Marco teorico
 \include{partes/06Metodologia}        % Cap. III- Metodologia
-\include{partes/06bExperimentacion}   % Cap. IV - Experimentacion y Resultados (EDA)
-\include{partes/07Factibilidad}       % Cap. V  - Factibilidad
-\include{partes/08Administrativos}    % Cap. VI - Aspectos administrativos
+\include{partes/06bExperimentacion}   % Cap. IV - Experimentacion y Resultados
+\include{partes/06cDiscusion}         % Cap. V  - Discusion de resultados
+\include{partes/06dConclusiones}      % Cap. VI - Conclusiones y recomendaciones
+% --- Capitulos de proyecto NO exigidos por la directiva de convalidacion ---
+%     (se conservan los archivos; reactivar si el docente los solicita)
+%\include{partes/07Factibilidad}       % (proyecto) Estudio de factibilidad
+%\include{partes/08Administrativos}    % (proyecto) Aspectos administrativos
 
 % ---- Cierre ----
 \input{partes/09Bibliografia.tex}    % Referencias (APA7)
